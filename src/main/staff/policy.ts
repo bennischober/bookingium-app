@@ -135,6 +135,10 @@ export const TABLE_RULES: ReadonlyArray<[string, Rule]> = [
   ['production_task', child('production', 'production_id')],
   ['production_act_check', child('deal_memo', 'deal_memo_id')],
   ['production_budget_line', { kind: 'never' }],
+  ['production_pass', child('production', 'production_id')],
+  ['production_shift', child('production', 'production_id')],
+  // ticket revenue is company-internal like the budget
+  ['production_ticket_report', { kind: 'never' }],
   ['event_ticket_quota', child('deal_memo', 'deal_memo_id')],
   ['ticket_report', child('deal_memo', 'deal_memo_id')],
   ['external_booking', bandWork],

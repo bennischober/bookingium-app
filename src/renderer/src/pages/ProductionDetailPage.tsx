@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, ArrowLeft } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Pencil } from 'lucide-react'
 import { trpcReact } from '@/lib/trpc'
 import { toast } from '@/lib/toast'
 import { cn, formatShortDate } from '@/lib/utils'
@@ -11,6 +11,10 @@ import { TimetableTab } from '@/components/production/TimetableTab'
 import { ActsTab } from '@/components/production/ActsTab'
 import { TasksTab } from '@/components/production/TasksTab'
 import { BudgetTab } from '@/components/production/BudgetTab'
+import { PassesTab } from '@/components/production/PassesTab'
+import { ShiftsTab } from '@/components/production/ShiftsTab'
+import { TicketsTab } from '@/components/production/TicketsTab'
+import { ProductionDialog } from '@/components/production/ProductionDialog'
 import { eur } from '@/components/production/money'
 import {
   dateRange,
@@ -22,7 +26,7 @@ import {
   RIGHTS_SOCIETY_LABELS,
   type ProductionDto
 } from '../../../main/api/schemas/production.schema'
-import { t } from '../../../main/i18n/translate'
+import { t, uiLocale } from '../../../main/i18n/translate'
 
 function Tile({
   label,
@@ -62,10 +66,15 @@ function Overview({
     .filter((act) => act.open.length > 0 && act.status !== 'cancelled')
     .sort((a, b) => b.open.length - a.open.length)
     .slice(0, 5)
+  const openSlots = production.shifts.reduce(
+    (sum, shift) => sum + Math.max(0, shift.needed - shift.helpers.length),
+    0
+  )
+  const sold = production.tickets[0]?.sold
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Tile
           label={t('Acts')}
           value={production.acts.length}
@@ -91,6 +100,21 @@ function Overview({
               ? t('Abzugsteuer {{amount}}', { amount: eur(production.summary.withholding) })
               : undefined
           }
+        />
+        <Tile
+          label={t('Tickets verkauft')}
+          value={sold === undefined ? '–' : sold.toLocaleString(uiLocale())}
+          hint={
+            production.capacity
+              ? t('von {{capacity}}', { capacity: production.capacity.toLocaleString(uiLocale()) })
+              : undefined
+          }
+        />
+        <Tile
+          label={t('Helfer gesucht')}
+          value={production.shifts.length === 0 ? '–' : openSlots}
+          warn={openSlots > 0}
+          hint={t('{{count}} Schichten', { count: production.shifts.length })}
         />
       </div>
 
@@ -165,6 +189,7 @@ export default function ProductionDetailPage() {
     onSuccess: () => void utils.production.invalidate(),
     onError: (error) => toast.error(t('Nicht gespeichert'), { description: error.message })
   })
+  const [editing, setEditing] = useState(false)
   const tab = search.tab ?? 'overview'
   const setTab = (next: ProductionTab) =>
     void navigate({
@@ -208,20 +233,27 @@ export default function ProductionDetailPage() {
               ` · ${t('Veranstalter: {{name}}', { name: production.organizerName })}`}
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={update.isPending}
-          onClick={() => update.mutate({ id: production.id, archived: !production.archived })}
-        >
-          {production.archived ? (
-            <ArchiveRestore className="h-4 w-4" />
-          ) : (
-            <Archive className="h-4 w-4" />
-          )}
-          {production.archived ? t('Aus dem Archiv holen') : t('Archivieren')}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+            <Pencil className="h-4 w-4" />
+            {t('Bearbeiten')}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ id: production.id, archived: !production.archived })}
+          >
+            {production.archived ? (
+              <ArchiveRestore className="h-4 w-4" />
+            ) : (
+              <Archive className="h-4 w-4" />
+            )}
+            {production.archived ? t('Aus dem Archiv holen') : t('Archivieren')}
+          </Button>
+        </div>
       </div>
+      {editing && <ProductionDialog production={production} open onOpenChange={setEditing} />}
 
       <Tabs value={tab} onValueChange={(value) => isProductionTab(value) && setTab(value)}>
         <TabsList className="mb-6 h-auto max-w-full flex-wrap justify-start">
@@ -230,6 +262,9 @@ export default function ProductionDetailPage() {
           <TabsTrigger value="acts">
             {t('Acts & Advancing')} ({production.acts.length})
           </TabsTrigger>
+          <TabsTrigger value="passes">{t('Pässe & Gäste')}</TabsTrigger>
+          <TabsTrigger value="shifts">{t('Helfer')}</TabsTrigger>
+          <TabsTrigger value="tickets">{t('Tickets')}</TabsTrigger>
           <TabsTrigger value="tasks">{t('Pflichten')}</TabsTrigger>
           <TabsTrigger value="budget">{t('Budget')}</TabsTrigger>
         </TabsList>
@@ -241,6 +276,15 @@ export default function ProductionDetailPage() {
         </TabsContent>
         <TabsContent value="acts">
           <ActsTab production={production} />
+        </TabsContent>
+        <TabsContent value="passes">
+          <PassesTab production={production} />
+        </TabsContent>
+        <TabsContent value="shifts">
+          <ShiftsTab production={production} />
+        </TabsContent>
+        <TabsContent value="tickets">
+          <TicketsTab production={production} />
         </TabsContent>
         <TabsContent value="tasks">
           <TasksTab production={production} />

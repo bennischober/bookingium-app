@@ -7,8 +7,12 @@ import {
   CreateProductionInput,
   PlaceActInput,
   SaveBudgetLineInput,
+  SavePassInput,
+  SaveShiftInput,
   SaveStageInput,
   SaveTaskInput,
+  SaveTicketReportInput,
+  SetPassIssuedInput,
   SetActCheckInput,
   SetTaskDoneInput,
   UpdateProductionInput
@@ -90,5 +94,35 @@ export const productionRouter = t.router({
     .input(ById)
     .mutation(({ input }) =>
       write(() => service.deleteBudgetLine(input.id), 'Posten nicht gelöscht')
+    ),
+
+  savePass: t.procedure
+    .input(SavePassInput)
+    .mutation(({ input }) => write(() => service.savePass(input), 'Pass nicht gespeichert')),
+  setPassIssued: t.procedure
+    .input(SetPassIssuedInput)
+    .mutation(({ input }) =>
+      write(() => service.setPassIssued(input.id, input.issued), 'Pass nicht gespeichert')
+    ),
+  deletePass: t.procedure
+    .input(ById)
+    .mutation(({ input }) => write(() => service.deletePass(input.id), 'Pass nicht gelöscht')),
+
+  saveShift: t.procedure
+    .input(SaveShiftInput)
+    .mutation(({ input }) => write(() => service.saveShift(input), 'Schicht nicht gespeichert')),
+  deleteShift: t.procedure
+    .input(ById)
+    .mutation(({ input }) => write(() => service.deleteShift(input.id), 'Schicht nicht gelöscht')),
+
+  saveTicketReport: t.procedure
+    .input(SaveTicketReportInput)
+    .mutation(({ input }) =>
+      write(() => service.saveTicketReport(input), 'Meldung nicht gespeichert')
+    ),
+  deleteTicketReport: t.procedure
+    .input(ById)
+    .mutation(({ input }) =>
+      write(() => service.deleteTicketReport(input.id), 'Meldung nicht gelöscht')
     )
 })

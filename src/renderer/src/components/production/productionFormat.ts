@@ -3,7 +3,16 @@ import { uiLocale } from '../../../../main/i18n/translate'
 
 // Shared by the own events' pages: the tabs in the URL and how days are written
 
-export const PRODUCTION_TABS = ['overview', 'timetable', 'acts', 'tasks', 'budget'] as const
+export const PRODUCTION_TABS = [
+  'overview',
+  'timetable',
+  'acts',
+  'passes',
+  'shifts',
+  'tickets',
+  'tasks',
+  'budget'
+] as const
 export type ProductionTab = (typeof PRODUCTION_TABS)[number]
 export const isProductionTab = (value: unknown): value is ProductionTab =>
   PRODUCTION_TABS.includes(value as ProductionTab)

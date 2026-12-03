@@ -46,6 +46,7 @@ import { MoreActions } from '@/components/detail/MoreActions'
 import { TabSection } from '@/components/detail/CompactParts'
 import { confirmDelete } from '@/lib/confirm'
 import { EventOpenItems } from '@/components/open-items/EventOpenItems'
+import { ProductionActNotice } from '@/components/production/ProductionActNotice'
 import { t } from '../../../main/i18n/translate'
 import { StaffShareButton } from '@/components/staff/StaffShareButton'
 
@@ -286,6 +287,7 @@ export function EventHubPage() {
         )}
       </div>
 
+      {event.productionId !== null && <ProductionActNotice productionId={event.productionId} />}
       <RecordFollowUps record={{ type: 'event', id: event.id, name: event.name }} />
       <EventOpenItems eventId={event.id} />
 

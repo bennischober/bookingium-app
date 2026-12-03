@@ -54,7 +54,7 @@ test.afterAll(async () => {
   await h.close()
 })
 
-test('own event: create, timetable, acts, duties, budget', async () => {
+test('own event: create, timetable, acts, passes, shifts, tickets, duties, budget', async () => {
   const page = h.page
   const company = await trpc<{ id: number }>('mutation', 'company.create', {
     name: 'Beispiel Band GbR'
@@ -115,10 +115,52 @@ test('own event: create, timetable, acts, duties, budget', async () => {
   await expect(page.getByText('Bauzaun bestellen')).toBeVisible()
   await shot('tasks')
 
+  await page.getByRole('tab', { name: 'Pässe & Gäste' }).click()
+  await page.getByLabel('Name für den Pass').fill('Erika Beispiel')
+  await page.getByRole('button', { name: 'Hinzufügen' }).click()
+  await page.getByRole('checkbox', { name: 'Erika Beispiel: ausgegeben' }).check()
+  await expect(page.getByRole('checkbox', { name: 'Erika Beispiel: ausgegeben' })).toBeChecked()
+  await shot('passes')
+
+  await page.getByRole('tab', { name: 'Helfer' }).click()
+  await page.getByLabel('Bereich', { exact: true }).fill('Einlass')
+  await page.getByLabel('Beginn').fill('18:00')
+  await page.getByLabel('Ende').fill('23:00')
+  await page.getByRole('button', { name: 'Schicht anlegen' }).click()
+  await page.getByLabel('Helfer für Einlass eintragen').fill('Anna Muster')
+  await page.getByLabel('Helfer für Einlass eintragen').press('Enter')
+  await expect(page.getByText('Anna Muster')).toBeVisible()
+  await expect(page.getByText('Noch 1 Helfer gesucht.')).toBeVisible()
+  await shot('shifts')
+
+  await page.getByRole('tab', { name: 'Tickets' }).click()
+  await page.getByLabel('Tickets verkauft').fill('640')
+  await page.getByLabel('Umsatz brutto').fill('19200')
+  await page.getByRole('button', { name: 'Meldung speichern' }).click()
+  await expect(page.getByRole('cell', { name: '640' })).toBeVisible()
+  await shot('tickets')
+
+  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByLabel('Kapazität (optional)').fill('1200')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click()
+  await expect(page.getByText('/ 1.200')).toBeVisible()
+
   await page.getByRole('tab', { name: 'Budget' }).click()
   await page.getByLabel('Neuer Posten').first().fill('Tickets')
   await page.getByLabel('Plan').first().fill('8000')
   await page.getByRole('button', { name: 'Hinzufügen' }).first().click()
-  await expect(page.getByText('Tickets', { exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Tickets', exact: true })).toBeVisible()
+  await expect(
+    page.getByRole('cell', { name: 'Tickets (aus den Verkaufsmeldungen)' })
+  ).toBeVisible()
   await shot('budget')
+
+  // The act's own page says it belongs to the event and leads back
+  const acts = (await trpc<{ acts: Array<{ eventId: number }> }>('query', 'production.get', { id }))
+    .acts
+  await page.evaluate((eventId) => (location.hash = `#/events/${eventId}`), acts[0].eventId)
+  await expect(page.getByText(/Act eures eigenen Events/)).toBeVisible()
+  await shot('act-hub')
+  await page.getByRole('link', { name: 'Zu Summer Sound 2027' }).click()
+  await expect(page.getByRole('heading', { name: 'Summer Sound 2027' })).toBeVisible()
 })

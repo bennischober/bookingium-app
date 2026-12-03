@@ -39,7 +39,10 @@ function BudgetSide({
   const lines = production.budget.filter((line) => line.kind === kind)
   const fees = kind === 'expense' ? production.summary.fees : 0
   const plannedTotal = lines.reduce((sum, line) => sum + line.planned, 0) + fees
-  const actualTotal = lines.reduce((sum, line) => sum + (line.actual ?? 0), 0)
+  const tickets = kind === 'income' && production.tickets.length > 0
+  const actualTotal =
+    lines.reduce((sum, line) => sum + (line.actual ?? 0), 0) +
+    (tickets ? production.summary.ticketRevenue : 0)
 
   return (
     <section className="min-w-0 flex-1">
@@ -59,6 +62,16 @@ function BudgetSide({
               <td className="px-3 py-2">{t('Gagen (aus den Acts)')}</td>
               <td className="px-3 py-2 text-right tabular-nums">{eur(fees)}</td>
               <td className="px-3 py-2 text-right">–</td>
+              <td />
+            </tr>
+          )}
+          {tickets && (
+            <tr className="border-t text-muted-foreground">
+              <td className="px-3 py-2">{t('Tickets (aus den Verkaufsmeldungen)')}</td>
+              <td className="px-3 py-2 text-right">–</td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                {eur(production.summary.ticketRevenue)}
+              </td>
               <td />
             </tr>
           )}
@@ -107,7 +120,9 @@ function BudgetSide({
       >
         <Input
           className="flex-1"
-          placeholder={kind === 'income' ? t('z. B. Tickets, Sponsoring') : t('z. B. PA, Security')}
+          placeholder={
+            kind === 'income' ? t('z. B. Tickets (Plan), Sponsoring') : t('z. B. PA, Security')
+          }
           aria-label={t('Neuer Posten')}
           value={label}
           onChange={(event) => setLabel(event.target.value)}

@@ -75,6 +75,7 @@ export class DealMemoMapper {
       invoiceCompanyId: entity.invoice_company_id,
       representingCompanyId: entity.representing_company_id,
       hotelId: entity.hotel_id,
+      productionId: entity.production_id ?? null,
       radiusKm: entity.radius_km,
       radiusWeeksBefore: entity.radius_weeks_before,
       radiusWeeksAfter: entity.radius_weeks_after,

@@ -104,6 +104,7 @@ export const ALIAS_KEYS: Readonly<Record<string, readonly AliasKey[]>> = {
   ticket_report: [{ columns: ['deal_memo_id', 'report_date'] }],
   event_step_done: [{ columns: ['deal_memo_id', 'step'] }],
   production_act_check: [{ columns: ['deal_memo_id', 'item'] }],
+  production_ticket_report: [{ columns: ['production_id', 'report_date'] }],
   marketing_atlas: [{ columns: ['band_id'] }],
   marketing_item: [{ columns: ['band_id', 'item_key'] }],
   release_product_track: [{ columns: ['product_id', 'track_id'] }],

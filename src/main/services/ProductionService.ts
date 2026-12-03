@@ -11,6 +11,7 @@ import {
 import {
   ActCheck,
   BudgetKind,
+  PassKind,
   RightsSociety,
   TaskCategory,
   type ActDto,
@@ -20,8 +21,11 @@ import {
   type ProductionDto,
   type ProductionListItemDto,
   type SaveBudgetLineInput,
+  type SavePassInput,
+  type SaveShiftInput,
   type SaveStageInput,
   type SaveTaskInput,
+  type SaveTicketReportInput,
   type SetActCheckInput,
   type UpdateProductionInput
 } from '../api/schemas/production.schema'
@@ -117,6 +121,14 @@ export class ProductionService {
       0
     )
 
+    const tickets = this.repository.ticketReports(id).map((report) => ({
+      id: report.id,
+      reportDate: report.report_date,
+      sold: report.sold,
+      revenue: report.revenue_cents === null ? null : fromCents(report.revenue_cents),
+      note: report.note
+    }))
+
     return {
       id: production.id,
       name: production.name,
@@ -147,6 +159,24 @@ export class ProductionService {
         overdue: task.done_at === null && task.due_date !== null && task.due_date < today
       })),
       budget,
+      passes: this.repository.passes(id).map((pass) => ({
+        id: pass.id,
+        eventId: pass.deal_memo_id,
+        name: pass.name,
+        kind: PassKind.catch('guest').parse(pass.kind),
+        date: pass.date,
+        issued: pass.issued
+      })),
+      shifts: this.repository.shifts(id).map((shift) => ({
+        id: shift.id,
+        date: shift.date,
+        start: shift.start,
+        end: shift.end,
+        area: shift.area,
+        needed: shift.needed,
+        helpers: shift.helpers.split('\n').filter((name) => name.trim() !== '')
+      })),
+      tickets,
       summary: {
         fees: fromCents(feeCents),
         expensePlanned: fromCents(cents('expense', 'planned_cents')),
@@ -156,14 +186,34 @@ export class ProductionService {
         resultPlanned: fromCents(
           cents('income', 'planned_cents') - cents('expense', 'planned_cents') - feeCents
         ),
-        withholding: fromCents(withholdingTotal)
+        withholding: fromCents(withholdingTotal),
+        ticketRevenue: tickets[0]?.revenue ?? 0
       }
     }
   }
 
   update(input: UpdateProductionInput) {
-    if (input.startDate && input.endDate && input.endDate < input.startDate) {
-      throw new Error('Das Ende liegt vor dem Beginn')
+    const current = this.repository.get(input.id)?.production
+    if (!current) throw new Error('Event nicht gefunden')
+    const start = input.startDate ?? current.start_date
+    const end = input.endDate ?? current.end_date
+    if (end < start) throw new Error('Das Ende liegt vor dem Beginn')
+    // Shorter days must not leave acts or shifts outside the event (they would drop out of view)
+    const outside = this.repository
+      .acts(input.id)
+      .filter((act) => act.date < start || act.date > end)
+    if (outside.length > 0) {
+      throw new Error(
+        `Acts liegen außerhalb der neuen Tage: ${outside.map((act) => act.bandName).join(', ')}`
+      )
+    }
+    const outsideShifts = this.repository
+      .shifts(input.id)
+      .filter((shift) => shift.date < start || shift.date > end)
+    if (outsideShifts.length > 0) {
+      throw new Error(
+        `Helferschichten liegen außerhalb der neuen Tage: ${outsideShifts.map((shift) => shift.area).join(', ')}`
+      )
     }
     this.repository.update(input)
   }
@@ -210,5 +260,33 @@ export class ProductionService {
 
   deleteBudgetLine(id: number) {
     this.repository.deleteBudgetLine(id)
+  }
+
+  savePass(input: SavePassInput) {
+    this.repository.savePass(input)
+  }
+
+  setPassIssued(id: number, issued: boolean) {
+    this.repository.setPassIssued(id, issued)
+  }
+
+  deletePass(id: number) {
+    this.repository.deletePass(id)
+  }
+
+  saveShift(input: SaveShiftInput) {
+    this.repository.saveShift(input)
+  }
+
+  deleteShift(id: number) {
+    this.repository.deleteShift(id)
+  }
+
+  saveTicketReport(input: SaveTicketReportInput) {
+    this.repository.saveTicketReport(input)
+  }
+
+  deleteTicketReport(id: number) {
+    this.repository.deleteTicketReport(id)
   }
 }

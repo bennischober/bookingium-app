@@ -138,6 +138,79 @@ describe('ProductionService', () => {
     expect(openItems).toEqual([])
     expect(() => service.delete(id)).toThrow(/Acts/)
   })
+
+  it('keeps passes, helper shifts and ticket reports, and guards shorter days', async () => {
+    const { service, id, bandId } = await setup()
+    const eventId = service.addAct({
+      productionId: id,
+      bandId,
+      date: '2027-07-17',
+      stageId: null,
+      setStart: null,
+      setEnd: null,
+      fee: 1000
+    })
+    service.savePass({ productionId: id, eventId, name: 'Max Muster', kind: 'crew', date: null })
+    service.savePass({
+      productionId: id,
+      eventId: null,
+      name: 'Erika Beispiel',
+      kind: 'press',
+      date: '2027-07-16'
+    })
+    const passId = service.get(id).passes.find((pass) => pass.name === 'Max Muster')!.id
+    service.setPassIssued(passId, true)
+    service.saveShift({
+      productionId: id,
+      date: '2027-07-16',
+      start: '18:00',
+      end: '22:00',
+      area: 'Einlass',
+      needed: 3,
+      helpers: ['Anna Muster']
+    })
+    service.saveTicketReport({
+      productionId: id,
+      reportDate: '2027-06-01',
+      sold: 400,
+      revenue: 12000,
+      note: ''
+    })
+    service.saveTicketReport({
+      productionId: id,
+      reportDate: '2027-06-08',
+      sold: 450,
+      revenue: 13500,
+      note: ''
+    })
+    // A second report on the same day replaces it
+    service.saveTicketReport({
+      productionId: id,
+      reportDate: '2027-06-08',
+      sold: 520,
+      revenue: 15600,
+      note: ''
+    })
+
+    const production = service.get(id)
+    expect(production.passes.find((pass) => pass.id === passId)).toMatchObject({
+      eventId,
+      issued: true
+    })
+    expect(production.shifts[0]).toMatchObject({
+      area: 'Einlass',
+      needed: 3,
+      helpers: ['Anna Muster']
+    })
+    expect(production.tickets.map((report) => report.sold)).toEqual([520, 400])
+    expect(production.summary.ticketRevenue).toBe(15600)
+
+    expect(() => service.update({ id, endDate: '2027-07-16' })).toThrow(/Acts/)
+    expect(() => service.update({ id, startDate: '2027-07-17' })).toThrow(/Acts|Helferschichten/)
+    expect(() => service.update({ id, endDate: '2027-07-15' })).toThrow()
+    service.update({ id, endDate: '2027-07-18', capacity: 1500 })
+    expect(service.get(id)).toMatchObject({ endDate: '2027-07-18', capacity: 1500 })
+  })
 })
 
 describe('timetable geometry', () => {

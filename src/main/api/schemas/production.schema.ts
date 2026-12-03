@@ -60,6 +60,18 @@ export const TASK_CATEGORY_LABELS: Record<TaskCategory, string> = {
   other: t('Sonstiges')
 }
 
+/** Who a pass (wristband, laminate) is for */
+export const PassKind = z.enum(['artist', 'crew', 'guest', 'press', 'staff'])
+export type PassKind = z.infer<typeof PassKind>
+
+export const PASS_KIND_LABELS: Record<PassKind, string> = {
+  artist: t('Artist'),
+  crew: t('Crew'),
+  guest: t('Gast'),
+  press: t('Presse'),
+  staff: t('Personal')
+}
+
 export const BudgetKind = z.enum(['income', 'expense'])
 export type BudgetKind = z.infer<typeof BudgetKind>
 
@@ -130,6 +142,40 @@ export const BudgetLineDto = z.object({
 })
 export type BudgetLineDto = z.infer<typeof BudgetLineDto>
 
+export const PassDto = z.object({
+  id: z.number(),
+  /** The act it belongs to (its crew, its guest list), null for the event's own */
+  eventId: z.number().nullable(),
+  name: z.string(),
+  kind: PassKind,
+  /** The day it is valid on, null for every day */
+  date: z.string().nullable(),
+  issued: z.boolean()
+})
+export type PassDto = z.infer<typeof PassDto>
+
+export const ShiftDto = z.object({
+  id: z.number(),
+  date: z.string(),
+  start: z.string(),
+  end: z.string(),
+  area: z.string(),
+  needed: z.number(),
+  /** Names of the helpers, one each */
+  helpers: z.array(z.string())
+})
+export type ShiftDto = z.infer<typeof ShiftDto>
+
+export const TicketReportDto = z.object({
+  id: z.number(),
+  reportDate: z.string(),
+  sold: z.number(),
+  /** Gross revenue in euro, null when not reported */
+  revenue: z.number().nullable(),
+  note: z.string()
+})
+export type TicketReportDto = z.infer<typeof TicketReportDto>
+
 export const BudgetSummaryDto = z.object({
   /** Sum of the acts' agreed fees */
   fees: z.number(),
@@ -139,7 +185,9 @@ export const BudgetSummaryDto = z.object({
   incomeActual: z.number(),
   /** Income minus expenses (fees included), planned */
   resultPlanned: z.number(),
-  withholding: z.number()
+  withholding: z.number(),
+  /** Gross ticket revenue of the latest sales report */
+  ticketRevenue: z.number()
 })
 export type BudgetSummaryDto = z.infer<typeof BudgetSummaryDto>
 
@@ -163,6 +211,10 @@ export const ProductionDto = z.object({
   acts: z.array(ActDto),
   tasks: z.array(TaskDto),
   budget: z.array(BudgetLineDto),
+  passes: z.array(PassDto),
+  shifts: z.array(ShiftDto),
+  /** Sales reports, newest first; the first one is the current state */
+  tickets: z.array(TicketReportDto),
   summary: BudgetSummaryDto
 })
 export type ProductionDto = z.infer<typeof ProductionDto>
@@ -252,3 +304,39 @@ export const SaveBudgetLineInput = z.object({
   actual: z.number().nonnegative().nullable()
 })
 export type SaveBudgetLineInput = z.infer<typeof SaveBudgetLineInput>
+
+export const SavePassInput = z.object({
+  id: Id.optional(),
+  productionId: Id,
+  eventId: Id.nullable(),
+  name: z.string().trim().min(1, 'Name ist erforderlich'),
+  kind: PassKind,
+  date: IsoDate.nullable()
+})
+export type SavePassInput = z.infer<typeof SavePassInput>
+
+export const SetPassIssuedInput = z.object({ id: Id, issued: z.boolean() })
+export type SetPassIssuedInput = z.infer<typeof SetPassIssuedInput>
+
+const ShiftTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit als HH:MM')
+
+export const SaveShiftInput = z.object({
+  id: Id.optional(),
+  productionId: Id,
+  date: IsoDate,
+  start: ShiftTime,
+  end: ShiftTime,
+  area: z.string().trim().min(1, 'Bereich ist erforderlich'),
+  needed: z.number().int().min(1).max(500),
+  helpers: z.array(z.string().trim().min(1)).default([])
+})
+export type SaveShiftInput = z.infer<typeof SaveShiftInput>
+
+export const SaveTicketReportInput = z.object({
+  productionId: Id,
+  reportDate: IsoDate,
+  sold: z.number().int().nonnegative(),
+  revenue: z.number().nonnegative().nullable(),
+  note: z.string().default('')
+})
+export type SaveTicketReportInput = z.infer<typeof SaveTicketReportInput>

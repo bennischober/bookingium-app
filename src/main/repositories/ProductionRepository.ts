@@ -1,5 +1,5 @@
 import { injectable } from 'tsyringe'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
 import { sqlTimestamp } from '../db/timestamps'
@@ -11,8 +11,11 @@ import type {
   PlaceActInput,
   RightsSociety,
   SaveBudgetLineInput,
+  SavePassInput,
+  SaveShiftInput,
   SaveStageInput,
   SaveTaskInput,
+  SaveTicketReportInput,
   UpdateProductionInput
 } from '../api/schemas/production.schema'
 import type { TaskPreset } from '../production/obligations'
@@ -121,7 +124,7 @@ export class ProductionRepository {
       .from(schema.deal_memo)
       .where(eq(schema.deal_memo.production_id, id))
       .get()
-    if (act) throw new Error('Das Event hat noch Acts: erst die Acts löschen oder archivieren.')
+    if (act) throw new Error('Das Event hat noch Acts: erst die Acts löschen – oder das Event archivieren.')
     db.delete(p).where(eq(p.id, id)).run()
   }
 
@@ -322,5 +325,114 @@ export class ProductionRepository {
 
   deleteBudgetLine(id: number) {
     db.delete(schema.production_budget_line).where(eq(schema.production_budget_line.id, id)).run()
+  }
+
+  passes(productionId: number) {
+    return db
+      .select()
+      .from(schema.production_pass)
+      .where(eq(schema.production_pass.production_id, productionId))
+      .orderBy(asc(schema.production_pass.kind), asc(schema.production_pass.name))
+      .all()
+  }
+
+  savePass(input: SavePassInput) {
+    const values = {
+      deal_memo_id: input.eventId,
+      name: input.name,
+      kind: input.kind,
+      date: input.date
+    }
+    if (input.id) {
+      db.update(schema.production_pass)
+        .set(values)
+        .where(eq(schema.production_pass.id, input.id))
+        .run()
+      return
+    }
+    db.insert(schema.production_pass)
+      .values({ ...values, production_id: input.productionId })
+      .run()
+  }
+
+  setPassIssued(id: number, issued: boolean) {
+    db.update(schema.production_pass).set({ issued }).where(eq(schema.production_pass.id, id)).run()
+  }
+
+  deletePass(id: number) {
+    db.delete(schema.production_pass).where(eq(schema.production_pass.id, id)).run()
+  }
+
+  shifts(productionId: number) {
+    return db
+      .select()
+      .from(schema.production_shift)
+      .where(eq(schema.production_shift.production_id, productionId))
+      .orderBy(
+        asc(schema.production_shift.date),
+        asc(schema.production_shift.start),
+        asc(schema.production_shift.area)
+      )
+      .all()
+  }
+
+  saveShift(input: SaveShiftInput) {
+    const values = {
+      date: input.date,
+      start: input.start,
+      end: input.end,
+      area: input.area,
+      needed: input.needed,
+      helpers: input.helpers.join('\n')
+    }
+    if (input.id) {
+      db.update(schema.production_shift)
+        .set(values)
+        .where(eq(schema.production_shift.id, input.id))
+        .run()
+      return
+    }
+    db.insert(schema.production_shift)
+      .values({ ...values, production_id: input.productionId })
+      .run()
+  }
+
+  deleteShift(id: number) {
+    db.delete(schema.production_shift).where(eq(schema.production_shift.id, id)).run()
+  }
+
+  /** Newest first */
+  ticketReports(productionId: number) {
+    return db
+      .select()
+      .from(schema.production_ticket_report)
+      .where(eq(schema.production_ticket_report.production_id, productionId))
+      .orderBy(desc(schema.production_ticket_report.report_date))
+      .all()
+  }
+
+  /** One report per day: a second one on the same day replaces it */
+  saveTicketReport(input: SaveTicketReportInput) {
+    const values = {
+      sold: input.sold,
+      revenue_cents: input.revenue === null ? null : toCents(input.revenue),
+      note: input.note
+    }
+    db.insert(schema.production_ticket_report)
+      .values({ ...values, production_id: input.productionId, report_date: input.reportDate })
+      .onConflictDoUpdate({
+        target: [
+          schema.production_ticket_report.production_id,
+          schema.production_ticket_report.report_date
+        ],
+        set: values
+      })
+      .run()
+  }
+
+  deleteTicketReport(id: number) {
+    db.delete(schema.production_ticket_report)
+      .where(eq(schema.production_ticket_report.id, id))
+      .run()
   }
 }

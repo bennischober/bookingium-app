@@ -69,7 +69,9 @@ export const DealMemoDto = DealMemoListItemDto.extend({
   invoiceCompanyId: z.number().nullable(),
   // Contract "vertreten durch" override; null = band management / default
   representingCompanyId: z.number().nullable(),
-  hotelId: z.number().nullable()
+  hotelId: z.number().nullable(),
+  // An act of one of our own events (Eigene Events): we pay it, the agency side does not apply
+  productionId: z.number().nullable().default(null)
 })
   .extend(RadiusOverrideDto.shape)
   .extend(TimestampFields.shape)
