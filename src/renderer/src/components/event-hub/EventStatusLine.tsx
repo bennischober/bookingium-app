@@ -26,6 +26,7 @@ export function EventStatusLine({ event }: { event: DealMemoDetailDto }) {
     invoices: invoices.data,
     advancing: advancing.data,
     externalDone: new Set(steps.done.keys()),
+    ownEvent: event.productionId !== null,
     labels: {
       money: (value) => formatMoney(value, 'EUR'),
       date: formatShortDate,

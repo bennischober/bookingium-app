@@ -186,7 +186,9 @@ export const BudgetSummaryDto = z.object({
   /** Income minus expenses (fees included), planned */
   resultPlanned: z.number(),
   withholding: z.number(),
-  /** Gross ticket revenue of the latest sales report */
+  /** Planned gross ticket revenue (counted in incomePlanned); null = not planned */
+  ticketPlan: z.number().nullable(),
+  /** Gross ticket revenue of the latest sales report (counted in incomeActual) */
   ticketRevenue: z.number()
 })
 export type BudgetSummaryDto = z.infer<typeof BudgetSummaryDto>
@@ -246,6 +248,7 @@ export const UpdateProductionInput = z.object({
   venueId: Id.nullable().optional(),
   organizerCompanyId: Id.nullable().optional(),
   capacity: z.number().int().positive().nullable().optional(),
+  ticketPlan: z.number().nonnegative().nullable().optional(),
   rightsSociety: RightsSociety.optional(),
   notes: z.string().optional(),
   archived: z.boolean().optional()

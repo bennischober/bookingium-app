@@ -204,6 +204,14 @@ describe('ProductionService', () => {
     })
     expect(production.tickets.map((report) => report.sold)).toEqual([520, 400])
     expect(production.summary.ticketRevenue).toBe(15600)
+    // Tickets are one budget row: plan typed on the event, actual from the latest report
+    service.update({ id, ticketPlan: 20000 })
+    expect(service.get(id).summary).toMatchObject({
+      ticketPlan: 20000,
+      incomePlanned: 20000,
+      incomeActual: 15600,
+      resultPlanned: 19000
+    })
 
     expect(() => service.update({ id, endDate: '2027-07-16' })).toThrow(/Acts/)
     expect(() => service.update({ id, startDate: '2027-07-17' })).toThrow(/Acts|Helferschichten/)

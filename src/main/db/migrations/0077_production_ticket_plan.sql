@@ -1,0 +1,1 @@
+ALTER TABLE `production` ADD `ticket_plan_cents` integer;

@@ -3,6 +3,17 @@ import { t } from '../../../main/i18n/translate'
 
 /** Highlights per minor version ("1.6"); a patch release shows its minor's list */
 export const WHATS_NEW: Record<string, string[]> = {
+  '1.14': [
+    t(
+      'Eigene Events (neuer Menüpunkt): ein Festival oder Konzert selbst veranstalten – Timetable mit Bühnen, Acts mit Advancing-Checkliste aus Veranstaltersicht, Pässe & Gästeliste, Helferschichten, Ticketmeldungen und Budget mit Plan und Ist.'
+    ),
+    t(
+      'Pflichten eines eigenen Events mit Fristen je Land: in Deutschland GEMA, KSK und § 50a, in Österreich AKM und § 99 EStG. Die Abzugsteuer für Acts aus dem Ausland wird je Act ausgerechnet.'
+    ),
+    t(
+      'Eigene Firma: Rechtsform (z. B. GmbH, e. V., Einzelunternehmen), Vertretungsberechtigte und Kleinunternehmerregelung lassen sich einstellen – Rechnungsfuß und Steuerhinweis passen sich an, auch für Österreich (UID, Firmenbuch, ZVR).'
+    )
+  ],
   '1.13': [
     t(
       'Optionen: Ein ausstehendes Event bekommt „Option bis“ und einen Rang (1. Option, 2. Option). Drei Tage vor Ablauf erinnert „Offene Punkte“ daran. Liegt an dem Tag schon eine Show oder ein Sperrtermin der Band, warnt Bookingium beim Anlegen.'

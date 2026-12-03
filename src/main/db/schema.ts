@@ -2175,6 +2175,8 @@ export const production = sqliteTable(
       onDelete: 'set null'
     }),
     capacity: integer('capacity'),
+    // Planned gross ticket revenue; the actual comes from the latest sales report
+    ticket_plan_cents: integer('ticket_plan_cents'),
     // Collecting society the music is reported to: GEMA (DE), AKM (AT), SUISA (CH)
     rights_society: text('rights_society').default('gema').notNull(),
     notes: text('notes').default('').notNull(),

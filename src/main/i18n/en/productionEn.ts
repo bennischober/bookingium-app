@@ -119,8 +119,6 @@ export const productionEn: Record<string, string> = {
   Crew: 'Crew',
   Gast: 'Guest',
   Personal: 'Staff',
-  'Tickets (aus den Verkaufsmeldungen)': 'Tickets (from the sales reports)',
-  'z. B. Tickets (Plan), Sponsoring': 'e.g. tickets (plan), sponsoring',
   'Pass nicht gespeichert': 'Pass not saved',
   'Eigene (Presse, Personal, Gäste)': 'Own (press, staff, guests)',
   'Pässe nach Art': 'Passes by kind',
@@ -173,5 +171,11 @@ export const productionEn: Record<string, string> = {
   'von {{capacity}}': 'of {{capacity}}',
   'Helfer gesucht': 'Helpers needed',
   '{{count}} Schichten': '{{count}} shifts',
-  'Pässe & Gäste': 'Passes & guests'
+  'Pässe & Gäste': 'Passes & guests',
+  'z. B. Sponsoring, Förderung, Bar': 'e.g. sponsoring, funding, bar',
+  'Ist aus der letzten Verkaufsmeldung': 'Actual from the latest sales report',
+  'Ticketumsatz geplant': 'Planned ticket revenue',
+  'Gage & Tickets': 'Fee & tickets',
+  'Ihr veranstaltet selbst: Die Rechnung des Acts kommt zu euch, „Rechnung“ und „Gage bezahlt“ hakt ihr im Event unter „Acts & Advancing“ ab. Tickets meldet ihr dort einmal fürs ganze Event.':
+    'You promote this yourselves: the act invoices you; tick “Invoice” and “Fee paid” in the event under “Acts & advancing”. Ticket sales are reported there once for the whole event.'
 }

@@ -146,13 +146,14 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
   await expect(page.getByText('/ 1.200')).toBeVisible()
 
   await page.getByRole('tab', { name: 'Budget' }).click()
-  await page.getByLabel('Neuer Posten').first().fill('Tickets')
-  await page.getByLabel('Plan').first().fill('8000')
+  await page.getByLabel('Ticketumsatz geplant').fill('25000')
+  await page.getByLabel('Ticketumsatz geplant').press('Enter')
+  await page.getByLabel('Neuer Posten').first().fill('Sponsoring')
+  await page.getByLabel('Plan', { exact: true }).first().fill('5000')
   await page.getByRole('button', { name: 'Hinzufügen' }).first().click()
-  await expect(page.getByRole('cell', { name: 'Tickets', exact: true })).toBeVisible()
-  await expect(
-    page.getByRole('cell', { name: 'Tickets (aus den Verkaufsmeldungen)' })
-  ).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Sponsoring', exact: true })).toBeVisible()
+  // 25.000 tickets + 5.000 sponsoring - 3.000 fees
+  await expect(page.getByText('27.000,00 €')).toBeVisible()
   await shot('budget')
 
   // The act's own page says it belongs to the event and leads back
@@ -160,7 +161,13 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
     .acts
   await page.evaluate((eventId) => (location.hash = `#/events/${eventId}`), acts[0].eventId)
   await expect(page.getByText(/Act eures eigenen Events/)).toBeVisible()
+  // Agency work is gone for an act we promote: no offer, no settlement of our own
+  await expect(page.getByRole('button', { name: 'Angebot' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Vertrag', exact: true })).toBeVisible()
   await shot('act-hub')
+  await page.getByRole('tab', { name: 'Geld' }).click()
+  await expect(page.getByText('Gage & Tickets')).toBeVisible()
+  await expect(page.getByText('Abrechnung', { exact: true })).toHaveCount(0)
   await page.getByRole('link', { name: 'Zu Summer Sound 2027' }).click()
   await expect(page.getByRole('heading', { name: 'Summer Sound 2027' })).toBeVisible()
 })

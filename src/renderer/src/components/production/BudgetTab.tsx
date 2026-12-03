@@ -9,6 +9,50 @@ import type { BudgetKind, ProductionDto } from '../../../../main/api/schemas/pro
 import { eur, parseAmount } from './money'
 import { t } from '../../../../main/i18n/translate'
 
+/**
+ * Tickets in the income: the plan is typed here, the actual is the latest sales report - one row,
+ * so the revenue cannot be counted twice
+ */
+function TicketRow({ production }: { production: ProductionDto }) {
+  const utils = trpcReact.useUtils()
+  const { ticketPlan, ticketRevenue } = production.summary
+  const [plan, setPlan] = useState(ticketPlan === null ? '' : String(ticketPlan))
+  const update = trpcReact.production.update.useMutation({
+    onSettled: () => void utils.production.invalidate(),
+    onError: (error) => toast.error(t('Posten nicht gespeichert'), { description: error.message })
+  })
+  const save = () => {
+    const value = plan.trim() === '' ? null : parseAmount(plan)
+    if (value !== ticketPlan) update.mutate({ id: production.id, ticketPlan: value })
+  }
+  return (
+    <tr className="border-t">
+      <td className="px-3 py-2">
+        {t('Tickets')}
+        <span className="block text-xs text-muted-foreground">
+          {t('Ist aus der letzten Verkaufsmeldung')}
+        </span>
+      </td>
+      <td className="px-2 py-1 text-right">
+        <Input
+          className="h-8 text-right tabular-nums"
+          inputMode="decimal"
+          placeholder={t('Plan')}
+          aria-label={t('Ticketumsatz geplant')}
+          value={plan}
+          onChange={(event) => setPlan(event.target.value)}
+          onBlur={save}
+          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+        />
+      </td>
+      <td className="px-3 py-2 text-right tabular-nums">
+        {production.tickets.length === 0 ? '–' : eur(ticketRevenue)}
+      </td>
+      <td />
+    </tr>
+  )
+}
+
 /** One side of the budget (income or expenses) with a row to add a line */
 function BudgetSide({
   production,
@@ -38,8 +82,11 @@ function BudgetSide({
   })
   const lines = production.budget.filter((line) => line.kind === kind)
   const fees = kind === 'expense' ? production.summary.fees : 0
-  const plannedTotal = lines.reduce((sum, line) => sum + line.planned, 0) + fees
-  const tickets = kind === 'income' && production.tickets.length > 0
+  const tickets = kind === 'income'
+  const plannedTotal =
+    lines.reduce((sum, line) => sum + line.planned, 0) +
+    fees +
+    (tickets ? (production.summary.ticketPlan ?? 0) : 0)
   const actualTotal =
     lines.reduce((sum, line) => sum + (line.actual ?? 0), 0) +
     (tickets ? production.summary.ticketRevenue : 0)
@@ -65,16 +112,7 @@ function BudgetSide({
               <td />
             </tr>
           )}
-          {tickets && (
-            <tr className="border-t text-muted-foreground">
-              <td className="px-3 py-2">{t('Tickets (aus den Verkaufsmeldungen)')}</td>
-              <td className="px-3 py-2 text-right">–</td>
-              <td className="px-3 py-2 text-right tabular-nums">
-                {eur(production.summary.ticketRevenue)}
-              </td>
-              <td />
-            </tr>
-          )}
+          {tickets && <TicketRow production={production} />}
           {lines.map((line) => (
             <tr key={line.id} className="group border-t">
               <td className="px-3 py-2">{line.label}</td>
@@ -121,7 +159,7 @@ function BudgetSide({
         <Input
           className="flex-1"
           placeholder={
-            kind === 'income' ? t('z. B. Tickets (Plan), Sponsoring') : t('z. B. PA, Security')
+            kind === 'income' ? t('z. B. Sponsoring, Förderung, Bar') : t('z. B. PA, Security')
           }
           aria-label={t('Neuer Posten')}
           value={label}

@@ -111,6 +111,8 @@ export class ProductionRepository {
     if (input.organizerCompanyId !== undefined)
       values.organizer_company_id = input.organizerCompanyId
     if (input.capacity !== undefined) values.capacity = input.capacity
+    if (input.ticketPlan !== undefined)
+      values.ticket_plan_cents = input.ticketPlan === null ? null : toCents(input.ticketPlan)
     if (input.rightsSociety !== undefined) values.rights_society = input.rightsSociety
     if (input.notes !== undefined) values.notes = input.notes
     if (input.archived !== undefined) values.archived_at = input.archived ? sqlTimestamp() : null
@@ -124,7 +126,10 @@ export class ProductionRepository {
       .from(schema.deal_memo)
       .where(eq(schema.deal_memo.production_id, id))
       .get()
-    if (act) throw new Error('Das Event hat noch Acts: erst die Acts löschen – oder das Event archivieren.')
+    if (act)
+      throw new Error(
+        'Das Event hat noch Acts: erst die Acts löschen – oder das Event archivieren.'
+      )
     db.delete(p).where(eq(p.id, id)).run()
   }
 
@@ -208,6 +213,8 @@ export class ProductionRepository {
         status: 'pending',
         guarantee_cents: input.fee == null ? null : toCents(input.fee),
         production_id: input.productionId,
+        // We promote it: the contract names our company as the promoter (Veranstalter)
+        lopro_company_id: this.organizer(production.production.organizer_company_id)?.id ?? null,
         stage_id: input.stageId ?? null,
         set_start: input.setStart ?? null,
         set_end: input.setEnd ?? null

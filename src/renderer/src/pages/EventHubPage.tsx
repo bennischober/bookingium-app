@@ -147,6 +147,7 @@ export function EventHubPage() {
       </div>
     )
   }
+  const ownEvent = event.productionId !== null
 
   return (
     <div className="flex flex-col w-full min-w-0 h-full p-6">
@@ -212,7 +213,7 @@ export function EventHubPage() {
                 </Button>
                 {/* Until the show is confirmed the offer is the paper that goes out; the
                     contract after that. The other one stays under "…" */}
-                {event.status === 'pending' ? (
+                {event.status === 'pending' && !ownEvent ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -243,25 +244,30 @@ export function EventHubPage() {
                 </Button>
                 <MoreActions
                   actions={[
-                    event.status === 'pending'
-                      ? {
-                          label: t('Vertrag'),
-                          icon: <FileSignature className="h-3.5 w-3.5" />,
-                          title: t('Auftrittsvertrag drucken / als PDF speichern'),
-                          onSelect: openContract
-                        }
-                      : {
-                          label: t('Angebot'),
-                          icon: <FileText className="h-3.5 w-3.5" />,
-                          title: t('Angebot drucken / als PDF speichern'),
-                          onSelect: openOffer
-                        },
-                    {
-                      label: t('Duplizieren…'),
-                      icon: <Copy className="h-3.5 w-3.5" />,
-                      title: t('Neues Datum mit Band, Deal und LoPro dieses Events'),
-                      onSelect: () => setDuplicating(true)
-                    },
+                    // An act of our own event: offer and duplicate are agency work
+                    ...(ownEvent
+                      ? []
+                      : [
+                          event.status === 'pending'
+                            ? {
+                                label: t('Vertrag'),
+                                icon: <FileSignature className="h-3.5 w-3.5" />,
+                                title: t('Auftrittsvertrag drucken / als PDF speichern'),
+                                onSelect: openContract
+                              }
+                            : {
+                                label: t('Angebot'),
+                                icon: <FileText className="h-3.5 w-3.5" />,
+                                title: t('Angebot drucken / als PDF speichern'),
+                                onSelect: openOffer
+                              },
+                          {
+                            label: t('Duplizieren…'),
+                            icon: <Copy className="h-3.5 w-3.5" />,
+                            title: t('Neues Datum mit Band, Deal und LoPro dieses Events'),
+                            onSelect: () => setDuplicating(true)
+                          }
+                        ]),
                     {
                       label: t('Löschen…'),
                       icon: <Trash2 className="h-3.5 w-3.5" />,
@@ -357,12 +363,24 @@ export function EventHubPage() {
               cancelSignal={cancelSignal}
             />
           </TabSection>
-          <TabSection id="section-tickets" title={t('Tickets')}>
-            <TicketsTab eventId={event.id} />
-          </TabSection>
-          <TabSection id="section-settlement" title={t('Abrechnung')}>
-            <SettlementTab eventId={event.id} />
-          </TabSection>
+          {ownEvent ? (
+            <TabSection title={t('Gage & Tickets')}>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  'Ihr veranstaltet selbst: Die Rechnung des Acts kommt zu euch, „Rechnung“ und „Gage bezahlt“ hakt ihr im Event unter „Acts & Advancing“ ab. Tickets meldet ihr dort einmal fürs ganze Event.'
+                )}
+              </p>
+            </TabSection>
+          ) : (
+            <>
+              <TabSection id="section-tickets" title={t('Tickets')}>
+                <TicketsTab eventId={event.id} />
+              </TabSection>
+              <TabSection id="section-settlement" title={t('Abrechnung')}>
+                <SettlementTab eventId={event.id} />
+              </TabSection>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="documents" className="space-y-8">

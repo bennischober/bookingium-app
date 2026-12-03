@@ -157,5 +157,11 @@ export const libEn: Record<string, string> = {
   'Karte: „Alle Kreise hervorheben“ füllt jeden Gebietsschutz halb durchsichtig, Überlappungen werden dunkler.':
     'Map: “Highlight all circles” fills every radius clause semi-transparently; overlaps get darker.',
   'Tipps erklären an vielen Stellen, was eine Funktion macht. Weggeklickte Tipps holt Einstellungen › Allgemein zurück.':
-    'Tips explain in many places what a feature does. Settings › General brings back dismissed tips.'
+    'Tips explain in many places what a feature does. Settings › General brings back dismissed tips.',
+  'Eigene Events (neuer Menüpunkt): ein Festival oder Konzert selbst veranstalten – Timetable mit Bühnen, Acts mit Advancing-Checkliste aus Veranstaltersicht, Pässe & Gästeliste, Helferschichten, Ticketmeldungen und Budget mit Plan und Ist.':
+    'Own events (new menu item): promote a festival or concert yourselves – timetable with stages, acts with a promoter’s advancing checklist, passes & guest list, helper shifts, ticket sales reports and a budget with plan and actual.',
+  'Pflichten eines eigenen Events mit Fristen je Land: in Deutschland GEMA, KSK und § 50a, in Österreich AKM und § 99 EStG. Die Abzugsteuer für Acts aus dem Ausland wird je Act ausgerechnet.':
+    'Duties of an own event with deadlines per country: GEMA, KSK and § 50a in Germany, AKM and § 99 EStG in Austria. The withholding tax for acts from abroad is worked out per act.',
+  'Eigene Firma: Rechtsform (z. B. GmbH, e. V., Einzelunternehmen), Vertretungsberechtigte und Kleinunternehmerregelung lassen sich einstellen – Rechnungsfuß und Steuerhinweis passen sich an, auch für Österreich (UID, Firmenbuch, ZVR).':
+    'Your company: legal form (e.g. GmbH, registered association, sole trader), authorised representatives and the small business rule can be set – the invoice footer and tax note adapt, Austria included (UID, company register, ZVR).'
 }

@@ -128,6 +128,9 @@ export class ProductionService {
       revenue: report.revenue_cents === null ? null : fromCents(report.revenue_cents),
       note: report.note
     }))
+    const ticketRevenueCents = this.repository.ticketReports(id)[0]?.revenue_cents ?? 0
+    const incomePlannedCents =
+      cents('income', 'planned_cents') + (production.ticket_plan_cents ?? 0)
 
     return {
       id: production.id,
@@ -181,13 +184,13 @@ export class ProductionService {
         fees: fromCents(feeCents),
         expensePlanned: fromCents(cents('expense', 'planned_cents')),
         expenseActual: fromCents(cents('expense', 'actual_cents')),
-        incomePlanned: fromCents(cents('income', 'planned_cents')),
-        incomeActual: fromCents(cents('income', 'actual_cents')),
-        resultPlanned: fromCents(
-          cents('income', 'planned_cents') - cents('expense', 'planned_cents') - feeCents
-        ),
+        incomePlanned: fromCents(incomePlannedCents),
+        incomeActual: fromCents(cents('income', 'actual_cents') + ticketRevenueCents),
+        resultPlanned: fromCents(incomePlannedCents - cents('expense', 'planned_cents') - feeCents),
         withholding: fromCents(withholdingTotal),
-        ticketRevenue: tickets[0]?.revenue ?? 0
+        ticketPlan:
+          production.ticket_plan_cents === null ? null : fromCents(production.ticket_plan_cents),
+        ticketRevenue: fromCents(ticketRevenueCents)
       }
     }
   }

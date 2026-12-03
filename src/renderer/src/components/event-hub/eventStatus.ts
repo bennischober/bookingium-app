@@ -29,6 +29,8 @@ export function eventStatusItems(input: {
     | undefined
   /** Steps ticked as done outside the program ("extern erledigt") */
   externalDone?: ReadonlySet<EventStep>
+  /** An act of our own event: we pay it, so no invoice of ours and tickets count on the event */
+  ownEvent?: boolean
   labels: {
     money: (value: number) => string
     date: (iso: string) => string
@@ -75,7 +77,7 @@ export function eventStatusItems(input: {
             }
   )
 
-  if (input.invoices) {
+  if (input.invoices && !input.ownEvent) {
     // The newest invoice that still counts (a cancelled one is history)
     const current = [...input.invoices]
       .filter((invoice) => invoice.status !== 'cancelled')
@@ -111,21 +113,22 @@ export function eventStatusItems(input: {
             target: 'advancing'
           }
     )
-    tiles.push(
-      sold === null && external('tickets')
-        ? { label: t('Tickets'), value: EXTERNAL_DONE_VALUE, tone: 'ok', target: 'tickets' }
-        : {
-            label: t('Tickets'),
-            value:
-              sold === null
-                ? t('keine Meldung')
-                : quota
-                  ? `${sold} / ${quota}${utilization === null ? '' : ` (${utilization} %)`}`
-                  : `${sold} verkauft`,
-            tone: sold === null ? 'muted' : undefined,
-            target: 'tickets'
-          }
-    )
+    if (!input.ownEvent)
+      tiles.push(
+        sold === null && external('tickets')
+          ? { label: t('Tickets'), value: EXTERNAL_DONE_VALUE, tone: 'ok', target: 'tickets' }
+          : {
+              label: t('Tickets'),
+              value:
+                sold === null
+                  ? t('keine Meldung')
+                  : quota
+                    ? `${sold} / ${quota}${utilization === null ? '' : ` (${utilization} %)`}`
+                    : `${sold} verkauft`,
+              tone: sold === null ? 'muted' : undefined,
+              target: 'tickets'
+            }
+      )
   }
 
   return tiles
