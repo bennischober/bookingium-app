@@ -526,6 +526,13 @@
       "when": 1796315571824,
       "tag": "0074_company_legal_form",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796316429879,
+      "tag": "0075_production",
+      "breakpoints": true
     }
   ]
 }

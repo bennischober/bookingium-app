@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Mails,
   Map as MapIcon,
+  PartyPopper,
   MapPin,
   Music2,
   Plane,
@@ -80,6 +81,13 @@ export const ROUTES = {
     group: t('Planung'),
     icon: ClipboardList,
     shortcut: '4'
+  },
+  // Own events (festivals, shows) we promote: line-up, timetable, advancing, duties, budget
+  productions: {
+    path: '/productions',
+    title: t('Eigene Events'),
+    group: t('Planung'),
+    icon: PartyPopper
   },
   // Bands by day: shows, options, other agencies' bookings and Sperrtermine
   availability: {

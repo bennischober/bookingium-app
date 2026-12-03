@@ -44,6 +44,7 @@ import { mapRouter } from './routers/map.router'
 import { settlementRouter } from './routers/settlement.router'
 import { showFolderRouter } from './routers/show_folder.router'
 import { advancingRouter } from './routers/advancing.router'
+import { productionRouter } from './routers/production.router'
 import { eventStepRouter } from './routers/event_step.router'
 import { companyEnrichmentRouter } from './routers/company_enrichment.router'
 import { einvoicePartyRouter } from './routers/einvoice_party.router'
@@ -116,7 +117,8 @@ export const router = t.router({
   trip: tripRouter,
   access: accessRouter,
   staff: staffRouter,
-  archive: archiveRouter
+  archive: archiveRouter,
+  production: productionRouter
 })
 
 export type AppRouter = typeof router

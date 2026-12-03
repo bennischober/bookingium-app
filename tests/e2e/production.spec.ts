@@ -1,0 +1,124 @@
+// E2E: an own event (Eigenveranstaltung) created in the UI, acts placed in the timetable, a
+// promoter check ticked, a duty and a budget line added. Fictitious data only.
+import { test, expect } from '@playwright/test'
+import { mkdirSync } from 'fs'
+import { resolve } from 'path'
+import { launchApp, type AppHandle } from './helpers/launch'
+
+let h: AppHandle
+const shots = resolve(process.cwd(), 'tests/e2e/__screenshots__')
+
+/** A tRPC call the way the renderer's ipcLink makes it */
+function trpc<T>(type: 'query' | 'mutation', path: string, input?: unknown): Promise<T> {
+  return h.page.evaluate(
+    ({ type, path, input }) =>
+      new Promise((resolve, reject) => {
+        const w = window as unknown as {
+          electronTRPC: {
+            sendMessage: (m: unknown) => void
+            onMessage: (
+              cb: (m: {
+                id: number
+                result?: { data: unknown }
+                error?: { message: string }
+              }) => void
+            ) => void
+          }
+        }
+        const id = Math.floor(Math.random() * 1e9)
+        w.electronTRPC.onMessage((m) => {
+          if (m.id !== id) return
+          if (m.error) reject(new Error(m.error.message))
+          else resolve(m.result?.data)
+        })
+        w.electronTRPC.sendMessage({
+          method: 'request',
+          operation: { id, type, path, input, context: {} }
+        })
+      }),
+    { type, path, input }
+  ) as Promise<T>
+}
+
+const shot = async (name: string): Promise<void> => {
+  await h.page.screenshot({ path: resolve(shots, `production-${name}.png`) }).catch(() => {})
+}
+
+test.beforeAll(async () => {
+  mkdirSync(shots, { recursive: true })
+  h = await launchApp()
+  await h.page.waitForSelector('text=Dashboard', { timeout: 15_000 })
+})
+
+test.afterAll(async () => {
+  await h.close()
+})
+
+test('own event: create, timetable, acts, duties, budget', async () => {
+  const page = h.page
+  const company = await trpc<{ id: number }>('mutation', 'company.create', {
+    name: 'Beispiel Band GbR'
+  })
+  const bandA = await trpc<{ id: number }>('mutation', 'band.create', {
+    name: 'Die Beispiele',
+    companyId: company.id
+  })
+  const bandB = await trpc<{ id: number }>('mutation', 'band.create', {
+    name: 'Muster Orchester',
+    companyId: company.id
+  })
+
+  await page.getByRole('link', { name: 'Eigene Events' }).click()
+  await expect(page.getByRole('heading', { name: 'Eigene Events' })).toBeVisible()
+  await page.getByRole('button', { name: 'Neues Event' }).click()
+  await page.getByLabel('Name').fill('Summer Sound 2027')
+  await page.getByLabel('Erster Tag').fill('2027-07-16')
+  await page.getByLabel('Letzter Tag').fill('2027-07-17')
+  await shot('create')
+  await page.getByRole('button', { name: 'Anlegen' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Summer Sound 2027' })).toBeVisible()
+  const id = Number(page.url().match(/productions\/(\d+)/)?.[1])
+  const stages = (await trpc<{ stages: Array<{ id: number }> }>('query', 'production.get', { id }))
+    .stages
+  for (const [bandId, setStart, setEnd] of [
+    [bandA.id, '20:00', '21:15'],
+    [bandB.id, '21:45', '23:30']
+  ] as const) {
+    await trpc('mutation', 'production.addAct', {
+      productionId: id,
+      bandId,
+      date: '2027-07-16',
+      stageId: stages[0].id,
+      setStart,
+      setEnd,
+      fee: 1500
+    })
+  }
+  await page.reload()
+  await expect(page.getByText('Nächste Fristen')).toBeVisible()
+  await shot('overview')
+
+  await page.getByRole('tab', { name: 'Timetable' }).click()
+  await expect(page.getByRole('button', { name: /Die Beispiele/ })).toBeVisible()
+  await shot('timetable')
+
+  await page.getByRole('tab', { name: /Acts & Advancing/ }).click()
+  await page.getByRole('checkbox', { name: 'Die Beispiele: Rider' }).check()
+  await expect(page.getByRole('checkbox', { name: 'Die Beispiele: Rider' })).toBeChecked()
+  await shot('acts')
+
+  await page.getByRole('tab', { name: 'Pflichten' }).click()
+  await expect(page.getByText('GEMA: Event anmelden')).toBeVisible()
+  await page.getByLabel('Neue Aufgabe').fill('Bauzaun bestellen')
+  await page.getByRole('button', { name: 'Hinzufügen' }).click()
+  await expect(page.getByText('Bauzaun bestellen')).toBeVisible()
+  await shot('tasks')
+
+  await page.getByRole('tab', { name: 'Budget' }).click()
+  await page.getByLabel('Neuer Posten').first().fill('Tickets')
+  await page.getByLabel('Plan').first().fill('8000')
+  await page.getByRole('button', { name: 'Hinzufügen' }).first().click()
+  await expect(page.getByText('Tickets', { exact: true })).toBeVisible()
+  await shot('budget')
+})

@@ -129,6 +129,12 @@ export const TABLE_RULES: ReadonlyArray<[string, Rule]> = [
   ['itinerary', child('deal_memo', 'deal_memo_id')],
   ['event_advancing', child('deal_memo', 'deal_memo_id')],
   ['event_step_done', child('deal_memo', 'deal_memo_id')],
+  // own events: the event, stages and duties are shared work; the budget is company-internal
+  ['production', { kind: 'all' }],
+  ['production_stage', child('production', 'production_id')],
+  ['production_task', child('production', 'production_id')],
+  ['production_act_check', child('deal_memo', 'deal_memo_id')],
+  ['production_budget_line', { kind: 'never' }],
   ['event_ticket_quota', child('deal_memo', 'deal_memo_id')],
   ['ticket_report', child('deal_memo', 'deal_memo_id')],
   ['external_booking', bandWork],
