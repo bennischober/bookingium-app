@@ -17,6 +17,7 @@ import {
   vatIdOf,
   type VatCategory
 } from './codes'
+import { isSmallBusiness, smallBusinessNote } from './legal'
 
 export type EInvoiceLineInput = {
   description: string
@@ -246,7 +247,13 @@ export function prepareEInvoice(
     group.basisCents += line.netCents
     groups.set(key, group)
   }
-  const taxNote = text(input.taxNote)
+  const smallBusiness = isSmallBusiness(input.seller?.vatRegime)
+  const taxNote =
+    text(input.taxNote) || (smallBusiness ? smallBusinessNote(input.seller?.countryCode) : '')
+  // A small business shows no VAT at all (§ 19 UStG / § 6 Abs. 1 Z 27 UStG AT)
+  if (smallBusiness && lines.some((line) => line.category === 'S')) {
+    missing.push('Kleinunternehmer: keine Position mit MwSt. (steuerfrei, 0 %)')
+  }
   for (const group of groups.values()) {
     group.taxCents =
       group.category === 'S'

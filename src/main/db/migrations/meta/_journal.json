@@ -519,6 +519,13 @@
       "when": 1796295214829,
       "tag": "0073_agency_options",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1796315571824,
+      "tag": "0074_company_legal_form",
+      "breakpoints": true
     }
   ]
 }

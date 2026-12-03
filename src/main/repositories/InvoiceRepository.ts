@@ -12,6 +12,7 @@ import type {
 } from '../api/schemas/invoice.schema'
 import type { InvoiceListInput } from '../api/schemas/invoice.schema'
 import { toCents } from '../einvoice/amounts'
+import { isSmallBusiness, smallBusinessNote } from '../einvoice/legal'
 import type { Tx } from './tx'
 import { createCancellationTx } from './invoice/cancellation'
 import { listEmails, listStatusChanges, logStatusTx } from './invoice/history'
@@ -293,7 +294,13 @@ export class InvoiceRepository {
         subtotal_tax_cents: totals.subtotalTaxCents,
         total_gross_cents: totals.totalGrossCents,
         payment_terms: input.paymentTerms ?? '',
-        reverse_charge_note: input.reverseChargeNote ?? '',
+        // A small business must say why there is no VAT; every way of creating an invoice
+        // passes here, so the note is never forgotten
+        reverse_charge_note:
+          input.reverseChargeNote ||
+          (isSmallBusiness(issuerSnapshot.vat_regime)
+            ? smallBusinessNote(issuerSnapshot.country_code)
+            : ''),
         buyer_reference: input.buyerReference ?? '',
         xrechnung: input.xrechnung ?? false,
         notes: input.notes ?? '',

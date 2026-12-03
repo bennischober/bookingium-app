@@ -301,6 +301,9 @@ export class CompanyRepository {
           logo_path: input.logoPath || '',
           signature_path: input.signaturePath || '',
           ksk_number: input.kskNumber || '',
+          legal_form: input.legalForm ?? '',
+          vat_regime: input.vatRegime ?? 'regular',
+          representatives: input.representatives ?? '',
           customer_number: input.customerNumber ?? null,
           is_default_for_invoicing: input.isDefaultForInvoicing,
           invoice_contact_person_id: input.invoiceContactPersonId ?? null,
@@ -442,6 +445,9 @@ export class CompanyRepository {
           logo_path: input.logoPath ?? existingCompany.logo_path,
           signature_path: input.signaturePath ?? existingCompany.signature_path,
           ksk_number: input.kskNumber ?? existingCompany.ksk_number,
+          legal_form: input.legalForm ?? existingCompany.legal_form,
+          vat_regime: input.vatRegime ?? existingCompany.vat_regime,
+          representatives: input.representatives ?? existingCompany.representatives,
           customer_number:
             input.customerNumber !== undefined
               ? input.customerNumber

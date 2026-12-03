@@ -13,6 +13,8 @@ import {
   vatCents
 } from '../../../../main/einvoice/amounts'
 import { t } from '../../../../main/i18n/translate'
+import { defaultVatRate, isSmallBusiness } from '../../../../main/einvoice/legal'
+import type { CompanyDto } from '../../../../main/api/schemas/company.schema'
 
 /**
  * The invoice form's state as plain data, and the rules that turn it into the
@@ -56,6 +58,27 @@ export const EMPTY_LINE: InvoiceLineDraft = {
   taxRate: '19',
   taxCode: 'standard'
 }
+
+/**
+ * The empty line for the issuing company: a small business invoices without VAT ("steuerfrei"),
+ * an Austrian company at 20 %; unknown issuer keeps EMPTY_LINE
+ */
+export function emptyLineFor(issuer: CompanyDto | null | undefined): InvoiceLineDraft {
+  if (!issuer) return EMPTY_LINE
+  const country = issuer.address?.countryCode ?? ''
+  const small = isSmallBusiness(issuer.vatRegime)
+  return {
+    ...EMPTY_LINE,
+    taxRate: String(defaultVatRate(country, issuer.vatRegime)),
+    taxCode: small ? 'exempt' : 'standard'
+  }
+}
+
+/** A line nobody has typed into yet: it takes the issuer's defaults when the issuer changes */
+export const isUntouchedLine = (line: InvoiceLineDraft): boolean =>
+  (Object.keys(EMPTY_LINE) as Array<keyof InvoiceLineDraft>).every(
+    (key) => line[key] === EMPTY_LINE[key]
+  )
 
 /** Who receives the invoice: one id per kind, or a typed name for "Sonstige" */
 export type RecipientDraft = {

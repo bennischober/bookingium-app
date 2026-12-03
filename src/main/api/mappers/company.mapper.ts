@@ -1,4 +1,10 @@
-import { CompanyDto, CompanyKind, CompanyListItemDto } from '../schemas/company.schema'
+import {
+  CompanyDto,
+  CompanyKind,
+  CompanyListItemDto,
+  LegalForm,
+  VatRegime
+} from '../schemas/company.schema'
 import { company, address as addressTable, bank as bankTable } from '../../db/schema'
 import { AddressMapper } from './address.mapper'
 import { ContactMapper, type ContactEntity } from './contact.mapper'
@@ -32,6 +38,9 @@ export class CompanyMapper {
       logoPath: entity.logo_path,
       signaturePath: entity.signature_path,
       kskNumber: entity.ksk_number,
+      legalForm: LegalForm.catch('').parse(entity.legal_form),
+      vatRegime: VatRegime.catch('regular').parse(entity.vat_regime),
+      representatives: entity.representatives,
       customerNumber: entity.customer_number,
       isDefaultForInvoicing: entity.is_default_for_invoicing,
       invoiceContactPersonId: entity.invoice_contact_person_id,

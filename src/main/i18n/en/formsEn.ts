@@ -45,8 +45,14 @@ export const formsEn: Record<string, string> = {
   'Mit Komma trennen, bekannte Genres werden vorgeschlagen; wird für die Verteiler genutzt.':
     'Separate with commas; known genres are suggested; used for the mailing lists.',
   'z. B. DE123456789': 'e.g. DE123456789',
-  'Registernummer (HR-Nr.)': 'Registration number (HR no.)',
-  'Registergericht (Amtsgericht)': 'Registry court (local court)',
+  Rechtsform: 'Legal form',
+  'Keine Angabe': 'Not given',
+  'Steht auf Rechnungen, mehrere mit Komma trennen.':
+    'Printed on invoices, separate several with commas.',
+  'Kleinunternehmer (keine Umsatzsteuer)': 'Small business (no VAT)',
+  'Rechnungen dieser Firma zeigen keine MwSt. und den Hinweis: {{note}}':
+    'Invoices of this company show no VAT and the note: {{note}}',
+  'Rechnungen dieser Firma zeigen keine MwSt.': 'Invoices of this company show no VAT.',
   'Logo (optional)': 'Logo (optional)',
   'Kein Logo': 'No logo',
   'Bild auswählen…': 'Choose image…',

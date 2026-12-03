@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from '@/lib/toast'
 import {
   EMPTY_LINE,
+  isUntouchedLine,
   removeLine,
   saveLine,
   type InvoiceLineDraft
@@ -17,10 +18,14 @@ export type InvoiceLineEditor = ReturnType<typeof useInvoiceLineEditor>
  */
 export function useInvoiceLineEditor(
   lines: InvoiceLineDraft[],
-  onChange: (lines: InvoiceLineDraft[]) => void
+  onChange: (lines: InvoiceLineDraft[]) => void,
+  /** The issuing company's empty line (VAT rate and tax code), EMPTY_LINE when unknown */
+  emptyLine: InvoiceLineDraft = EMPTY_LINE
 ) {
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
-  const [line, setLine] = useState<InvoiceLineDraft>({ ...EMPTY_LINE })
+  const [typed, setLine] = useState<InvoiceLineDraft>({ ...EMPTY_LINE })
+  // Until something is typed, the new line follows the issuer (loaded later, or changed)
+  const line = editingIndex === null && isUntouchedLine(typed) ? emptyLine : typed
 
   const reset = () => {
     setEditingIndex(null)
@@ -30,7 +35,7 @@ export function useInvoiceLineEditor(
   return {
     editingIndex,
     line,
-    setField: (patch: Partial<InvoiceLineDraft>) => setLine((prev) => ({ ...prev, ...patch })),
+    setField: (patch: Partial<InvoiceLineDraft>) => setLine({ ...line, ...patch }),
     reset,
     openEdit: (index: number) => {
       setEditingIndex(index)
