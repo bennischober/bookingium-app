@@ -3,6 +3,7 @@ import type {
   InvoicePrintDto
 } from '../../../../main/api/schemas/invoice.schema'
 import { fromCents } from '../../../../main/einvoice/amounts'
+import { issuerLegalLabels } from '../../../../main/einvoice/legal'
 import { taxNoteOf, vatGroupLabel, vatGroups, type Lang } from '../../../../main/invoice/taxSummary'
 import { PaymentQr } from './PaymentQr'
 import { HATCH_STYLE, formatMoney } from './invoiceFormat'
@@ -159,12 +160,14 @@ export function CenteredLegalFooter({
 }) {
   if (!issuer) return null
 
+  // Register and VAT id labels follow the issuer's country and legal form (Austria: FN, UID)
+  const legal = issuerLegalLabels(issuer, lang)
   const L = {
     address: lang === 'de' ? 'Adresse' : 'Address',
     taxNumber: lang === 'de' ? 'Steuernummer' : 'Tax number',
-    registerNo: lang === 'de' ? 'HR-Nr' : 'Commercial reg. no.',
-    registerCourt: lang === 'de' ? 'Amtsgericht' : 'Register court',
-    vatId: lang === 'de' ? 'USt-IdNr.' : 'VAT ID',
+    registerNo: legal.registerNumber,
+    registerCourt: legal.registerCourt || (lang === 'de' ? 'Registergericht' : 'Register court'),
+    vatId: legal.vatId,
     email: lang === 'de' ? 'E-Mail' : 'E-mail',
     website: lang === 'de' ? 'Website' : 'Website',
     phone: lang === 'de' ? 'Tel.' : 'Phone',
@@ -186,6 +189,7 @@ export function CenteredLegalFooter({
 
   const lines: Array<Array<[string, string]>> = []
   if (addressValue) lines.push([[L.address, addressValue]])
+  if (issuer.representatives) lines.push([[legal.representatives, issuer.representatives]])
 
   const line2: Array<[string, string]> = []
   if (issuer.taxNumber) line2.push([L.taxNumber, issuer.taxNumber])

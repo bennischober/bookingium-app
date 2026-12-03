@@ -10,7 +10,7 @@ import {
 } from 'drizzle-orm/sqlite-core'
 import { sql } from 'drizzle-orm'
 import { DOCUMENT_OWNER_TYPES } from '../api/schemas/document.schema'
-import { CompanyKind } from '../api/schemas/company.schema'
+import { CompanyKind, LegalForm, VatRegime } from '../api/schemas/company.schema'
 import { VenueKind } from '../api/schemas/venue.schema'
 import { ExternalBookingKind, ExternalBookingStatus } from '../api/schemas/external_booking.schema'
 import { DealMemoStatus } from '../api/schemas/deal_memo.schema'
@@ -176,6 +176,12 @@ export const company = sqliteTable(
     logo_path: text('logo_path').default('').notNull(),
     signature_path: text('signature_path').default('').notNull(),
     ksk_number: text('ksk_number').default('').notNull(),
+    // Own companies: the legal form (LegalForm, '' = not given) and the VAT regime (VatRegime);
+    // with the address's country they decide the invoice's legal lines and default VAT
+    legal_form: text('legal_form').default('').notNull(),
+    vat_regime: text('vat_regime').default('regular').notNull(),
+    // Who represents it, printed on invoices: Geschäftsführer, Vorstand, Inhaber/in (free text)
+    representatives: text('representatives').default('').notNull(),
     // Kundennummer, given on the first issued invoice to this customer (or entered, e.g. from
     // DATEV); one number space across companies, bands and persons
     customer_number: integer('customer_number'),
@@ -207,7 +213,9 @@ export const company = sqliteTable(
     uniqueIndex('company_default_for_invoicing_idx')
       .on(table.is_default_for_invoicing)
       .where(sql.raw('"is_default_for_invoicing" = 1')),
-    oneOf('company_kind_check', 'kind', CompanyKind.options)
+    oneOf('company_kind_check', 'kind', CompanyKind.options),
+    oneOf('company_legal_form_check', 'legal_form', LegalForm.options),
+    oneOf('company_vat_regime_check', 'vat_regime', VatRegime.options)
   ]
 )
 
@@ -616,6 +624,9 @@ export const invoice_party_snapshot = sqliteTable(
     tax_number: text('tax_number').default('').notNull(),
     commercial_register_no: text('commercial_register_no').default('').notNull(),
     register_court: text('register_court').default('').notNull(),
+    legal_form: text('legal_form').default('').notNull(),
+    vat_regime: text('vat_regime').default('regular').notNull(),
+    representatives: text('representatives').default('').notNull(),
     website: text('website').default('').notNull(),
     account_holder: text('account_holder').default('').notNull(),
     bank_name: text('bank_name').default('').notNull(),

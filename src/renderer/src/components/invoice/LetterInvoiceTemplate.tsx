@@ -5,6 +5,7 @@ import type {
 import { needsBuyerVatId, serviceDateOf, type Lang } from '../../../../main/invoice/taxSummary'
 import { cancellationOf, formatDate, formatQuantity, unitLabel } from './invoiceFormat'
 import { AddressBlock, Logo, TaxNote } from './InvoiceParts'
+import { issuerLegalLabels } from '../../../../main/einvoice/legal'
 import { PaymentQr } from './PaymentQr'
 import { letterAmount, letterRate, letterServiceLabel, letterTotals } from './letterFormat'
 
@@ -32,7 +33,7 @@ type LetterStrings = {
   columns: [string, string, string, string, string, string]
   offset: (number: string) => string
   vatId: string
-  footer: { phone: string; taxNumber: string; vatId: string; registerCourt: string }
+  footer: { phone: string; taxNumber: string; registerCourt: string }
 }
 
 const LETTER_STRINGS: Record<Lang, LetterStrings> = {
@@ -52,7 +53,6 @@ const LETTER_STRINGS: Record<Lang, LetterStrings> = {
     footer: {
       phone: 'Tel.:',
       taxNumber: 'Steuernummer:',
-      vatId: 'USt-IdNr.:',
       registerCourt: 'Amtsgericht'
     }
   },
@@ -72,7 +72,6 @@ const LETTER_STRINGS: Record<Lang, LetterStrings> = {
     footer: {
       phone: 'Phone:',
       taxNumber: 'Tax number:',
-      vatId: 'VAT ID:',
       registerCourt: 'Register court'
     }
   }
@@ -201,7 +200,7 @@ export function LetterTemplate({
         {invoice.notes && <p>{invoice.notes}</p>}
       </div>
 
-      <LetterFooter issuer={issuer} labels={t.footer} />
+      <LetterFooter issuer={issuer} labels={t.footer} lang={lang} />
     </>
   )
 }
@@ -223,27 +222,33 @@ function LetterSenderLine({ issuer }: { issuer: InvoicePartySnapshotDto | null }
  */
 function LetterFooter({
   issuer,
-  labels
+  labels,
+  lang
 }: {
   issuer: InvoicePartySnapshotDto | null
   labels: LetterStrings['footer']
+  lang: Lang
 }) {
   if (!issuer) return null
+  // Register and VAT id labels follow the issuer's country and legal form (Austria: FN, UID)
+  const legal = issuerLegalLabels(issuer, lang)
+  const court = legal.registerCourt || labels.registerCourt
   const columns: Array<Array<[string | null, string]>> = [
     [
       [null, issuer.legalName],
       [null, [issuer.street, issuer.streetNumber].filter(Boolean).join(' ').trim()],
-      [null, [issuer.zipCode, issuer.city].filter(Boolean).join(' ').trim()]
+      [null, [issuer.zipCode, issuer.city].filter(Boolean).join(' ').trim()],
+      [null, issuer.representatives ? `${legal.representatives}: ${issuer.representatives}` : '']
     ],
     [
       [labels.phone, issuer.phone],
       [null, issuer.email],
       [null, issuer.commercialRegisterNo],
-      [null, issuer.registerCourt ? `${labels.registerCourt} ${issuer.registerCourt}` : '']
+      [null, issuer.registerCourt ? `${court} ${issuer.registerCourt}` : '']
     ],
     [
       [labels.taxNumber, issuer.taxNumber],
-      [labels.vatId, issuer.vatId]
+      [`${legal.vatId}:`, issuer.vatId]
     ],
     [
       [null, issuer.bankName],

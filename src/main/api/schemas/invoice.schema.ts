@@ -150,6 +150,10 @@ export const InvoicePartySnapshotDto = z.object({
   taxNumber: z.string(),
   commercialRegisterNo: z.string(),
   registerCourt: z.string(),
+  /** LegalForm and VatRegime of the issuing company when issued ('' and 'regular' for others) */
+  legalForm: z.string(),
+  vatRegime: z.string(),
+  representatives: z.string(),
   website: z.string(),
   accountHolder: z.string(),
   bankName: z.string(),

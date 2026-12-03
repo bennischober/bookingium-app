@@ -23,7 +23,15 @@ import {
   type CompanyDto,
   type CreateCompanyInput
 } from '../../../../main/api/schemas/company.schema'
-import { t } from '../../../../main/i18n/translate'
+import { getLanguage, t } from '../../../../main/i18n/translate'
+import { countryCodeOf } from '../../../../main/einvoice/codes'
+import {
+  legalFormOptions,
+  registerLabels,
+  representativesLabel,
+  smallBusinessNote,
+  vatIdLabel
+} from '../../../../main/einvoice/legal'
 
 /** IBAN/BIC as stored: no spaces, upper case */
 const compact = (value: string) => value.replace(/\s+/g, '').toUpperCase()
@@ -132,6 +140,10 @@ export function CompanyForm({
       taxNumber: company?.taxNumber || '',
       commercialRegisterNo: company?.commercialRegisterNo || '',
       registerCourt: company?.registerCourt || '',
+      // The select cannot hold '': 'none' stands for "not given" and is sent as ''
+      legalForm: company?.legalForm || 'none',
+      representatives: company?.representatives ?? '',
+      smallBusiness: company?.vatRegime === 'small_business',
       customerNumber: company?.customerNumber == null ? '' : String(company.customerNumber),
       logoPath: company?.logoPath || '',
       signaturePath: company?.signaturePath || '',
@@ -151,15 +163,21 @@ export function CompanyForm({
       // The Kundennummer is typed as text; empty means none
       const customerNumber =
         value.customerNumber.trim() === '' ? null : Number(value.customerNumber.trim())
+      const { smallBusiness, ...rest } = value
+      const legal = {
+        legalForm: value.legalForm === 'none' ? '' : value.legalForm,
+        vatRegime: smallBusiness ? 'small_business' : 'regular'
+      }
       const payload = company
         ? {
-            ...value,
+            ...rest,
+            ...legal,
             customerNumber,
             id: company.id,
             logoPath: logoPreview,
             signaturePath: signaturePreview
           }
-        : { ...value, customerNumber }
+        : { ...rest, ...legal, customerNumber }
       onSubmit(payload as z.infer<typeof CreateCompanyInput> & { id?: number })
     }
   })
@@ -247,23 +265,90 @@ export function CompanyForm({
           }
         </form.Subscribe>
 
-        <div className="grid grid-cols-2 gap-4">
-          <form.AppField name="vatId">
-            {(field) => <field.TextField label="USt-IdNr." placeholder={t('z. B. DE123456789')} />}
-          </form.AppField>
-          <form.AppField name="taxNumber">
-            {(field) => <field.TextField label={t('Steuernummer')} />}
-          </form.AppField>
-        </div>
+        {/* Labels follow the company's country (Austria: UID, FN, ZVR) and legal form */}
+        <form.Subscribe
+          selector={(state) => ({
+            country:
+              countryCodeOf(
+                state.values.address.countryCode ?? '',
+                state.values.address.country ?? ''
+              ) ?? '',
+            legalForm: state.values.legalForm === 'none' ? '' : state.values.legalForm
+          })}
+        >
+          {({ country, legalForm }) => {
+            const lang = getLanguage()
+            const register = registerLabels(country, legalForm, lang)
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <form.AppField name="legalForm">
+                    {(field) => (
+                      <field.SelectField
+                        label={t('Rechtsform')}
+                        options={[
+                          { value: 'none', label: t('Keine Angabe') },
+                          ...legalFormOptions(country)
+                        ]}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="representatives">
+                    {(field) => (
+                      <field.TextField
+                        label={representativesLabel(legalForm, lang)}
+                        hint={t('Steht auf Rechnungen, mehrere mit Komma trennen.')}
+                      />
+                    )}
+                  </form.AppField>
+                </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <form.AppField name="commercialRegisterNo">
-            {(field) => <field.TextField label={t('Registernummer (HR-Nr.)')} />}
-          </form.AppField>
-          <form.AppField name="registerCourt">
-            {(field) => <field.TextField label={t('Registergericht (Amtsgericht)')} />}
-          </form.AppField>
-        </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <form.AppField name="vatId">
+                    {(field) => (
+                      <field.TextField
+                        label={vatIdLabel(country, lang)}
+                        placeholder={country === 'AT' ? 'ATU12345678' : t('z. B. DE123456789')}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField name="taxNumber">
+                    {(field) => <field.TextField label={t('Steuernummer')} />}
+                  </form.AppField>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <form.AppField name="commercialRegisterNo">
+                    {(field) => <field.TextField label={register.number} />}
+                  </form.AppField>
+                  {register.court && (
+                    <form.AppField name="registerCourt">
+                      {(field) => <field.TextField label={register.court} />}
+                    </form.AppField>
+                  )}
+                </div>
+
+                <form.AppField name="smallBusiness">
+                  {(field) => (
+                    <field.SwitchField
+                      label={t('Kleinunternehmer (keine Umsatzsteuer)')}
+                      hint={
+                        smallBusinessNote(country)
+                          ? t(
+                              'Rechnungen dieser Firma zeigen keine MwSt. und den Hinweis: {{note}}',
+                              {
+                                note: smallBusinessNote(country)
+                              }
+                            )
+                          : t('Rechnungen dieser Firma zeigen keine MwSt.')
+                      }
+                    />
+                  )}
+                </form.AppField>
+              </>
+            )
+          }}
+        </form.Subscribe>
 
         {isMainCompany ? (
           <>

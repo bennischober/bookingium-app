@@ -41,6 +41,29 @@ export const COMPANY_KIND_LABELS: Record<CompanyKind, string> = {
   media: t('Radio/Medien')
 }
 
+/**
+ * Legal form of an own company, '' = not given. Country-neutral keys: ohg is the Austrian OG,
+ * gbr the GesbR, sole_trader covers e. K. and e. U.; labels per country in einvoice/legal.ts
+ */
+export const LegalForm = z.enum([
+  '',
+  'gmbh',
+  'ug',
+  'ag',
+  'gmbh_co_kg',
+  'kg',
+  'ohg',
+  'gbr',
+  'ev',
+  'sole_trader',
+  'other'
+])
+export type LegalForm = z.infer<typeof LegalForm>
+
+/** regular VAT, or small business (Kleinunternehmer, DE § 19 UStG, AT § 6 Abs. 1 Z 27 UStG) */
+export const VatRegime = z.enum(['regular', 'small_business'])
+export type VatRegime = z.infer<typeof VatRegime>
+
 // Output DTO - what the frontend receives (with embedded relations)
 export const CompanyDto = z
   .object({
@@ -56,6 +79,9 @@ export const CompanyDto = z
     logoPath: z.string(),
     signaturePath: z.string(),
     kskNumber: z.string(),
+    legalForm: LegalForm,
+    vatRegime: VatRegime,
+    representatives: z.string(),
     /** Kundennummer (given with the first issued invoice, or entered), null for none */
     customerNumber: z.number().nullable(),
     isDefaultForInvoicing: z.boolean(),
@@ -97,6 +123,9 @@ export const CreateCompanyInput = z.object({
   logoPath: z.string().optional().default(''),
   signaturePath: z.string().optional().default(''),
   kskNumber: z.string().optional().default(''),
+  legalForm: LegalForm.optional().default(''),
+  vatRegime: VatRegime.optional().default('regular'),
+  representatives: z.string().trim().optional().default(''),
   customerNumber: CustomerNumberInput.optional(),
   isDefaultForInvoicing: z.boolean().optional().default(false),
   invoiceContactPersonId: z.number().nullable().optional(),
@@ -121,6 +150,9 @@ export const UpdateCompanyInput = z.object({
   logoPath: z.string().optional(),
   signaturePath: z.string().optional(),
   kskNumber: z.string().optional(),
+  legalForm: LegalForm.optional(),
+  vatRegime: VatRegime.optional(),
+  representatives: z.string().trim().optional(),
   customerNumber: CustomerNumberInput.optional(),
   isDefaultForInvoicing: z.boolean().optional(),
   invoiceContactPersonId: z.number().nullable().optional(),

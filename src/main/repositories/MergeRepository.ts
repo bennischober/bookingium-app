@@ -46,6 +46,8 @@ const KINDS: Record<
       commercial_register_no: 'Registernummer',
       register_court: 'Registergericht',
       ksk_number: 'KSK-Nummer',
+      legal_form: 'Rechtsform',
+      representatives: 'Vertreten durch',
       customer_number: 'Kundennummer'
     },
     name: (row) => String(row.name ?? '')

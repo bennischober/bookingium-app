@@ -34,7 +34,9 @@ import { InvoiceTotals } from '@/components/invoice/InvoiceTotals'
 import {
   INVOICE_FORM_STATUSES,
   computeTotals,
+  emptyLineFor,
   initialLines,
+  isUntouchedLine,
   initialRecipient,
   normalizeLineItems,
   recipientError,
@@ -134,8 +136,23 @@ export function InvoiceForm({
   // #246: issued here, but written in DATEV already: DATEV's number instead of the next one
   const [createdInDatev, setCreatedInDatev] = useState(false)
   const [datevNumber, setDatevNumber] = useState('')
-  const [lineItems, setLineItems] = useState<InvoiceLineDraft[]>(() => initialLines(edited))
-  const lineEditor = useInvoiceLineEditor(lineItems, setLineItems)
+  const [typedLines, setLineItems] = useState<InvoiceLineDraft[]>(() => initialLines(edited))
+  // The issuer's defaults (small business: 0 % steuerfrei, Austria: 20 %); "Auto" takes the
+  // default company - the e-invoice check still catches an event's other company
+  const pickedCompany = trpcReact.company.getById.useQuery(
+    { id: companyId ?? 0 },
+    { enabled: typeof companyId === 'number' }
+  )
+  const defaultCompany = trpcReact.company.getDefaultForInvoicing.useQuery(undefined, {
+    enabled: typeof companyId !== 'number'
+  })
+  const issuer = typeof companyId === 'number' ? pickedCompany.data : defaultCompany.data
+  const emptyLine = useMemo(() => emptyLineFor(issuer), [issuer])
+  const lineItems = useMemo(
+    () => typedLines.map((line) => (isUntouchedLine(line) ? emptyLine : line)),
+    [typedLines, emptyLine]
+  )
+  const lineEditor = useInvoiceLineEditor(lineItems, setLineItems, emptyLine)
   const [step, setStep] = useState<InvoiceFormStep>('basics')
 
   const normalizedLines = useMemo(() => normalizeLineItems(lineItems), [lineItems])
