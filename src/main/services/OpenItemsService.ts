@@ -76,6 +76,8 @@ export class OpenItemsService {
       notArchived(),
       ne(memo.status, 'cancelled'),
       notExists(paidInvoice),
+      // An act of an own event has the promoter's checklist on the event page instead
+      isNull(memo.production_id),
       eventId === undefined ? undefined : eq(memo.id, eventId)
     )
     const base = {

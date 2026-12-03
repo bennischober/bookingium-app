@@ -18,6 +18,12 @@ import BankPage from '@/pages/BankPage'
 import ReceiptPage from '@/pages/ReceiptPage'
 import TripPage from '@/pages/TripPage'
 import TourPage from '@/pages/TourPage'
+import ProductionPage from '@/pages/ProductionPage'
+import ProductionDetailPage from '@/pages/ProductionDetailPage'
+import {
+  isProductionTab,
+  type ProductionTab
+} from '@/components/production/productionFormat'
 import AvailabilityPage from '@/pages/AvailabilityPage'
 import ReportPage from '@/pages/ReportPage'
 import EventPage from '@/pages/EventPage'
@@ -151,6 +157,21 @@ const tourRoute = createRoute({
     tour: typeof search.tour === 'string' && search.tour ? search.tour : undefined
   }),
   component: TourPage
+})
+
+const productionRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: ROUTES.productions.path,
+  component: ProductionPage
+})
+
+const productionDetailRoute = createRoute({
+  getParentRoute: () => appLayoutRoute,
+  path: '/productions/$productionId',
+  validateSearch: (search: Record<string, unknown>): { tab?: ProductionTab } => ({
+    tab: isProductionTab(search.tab) ? search.tab : undefined
+  }),
+  component: ProductionDetailPage
 })
 
 const availabilityRoute = createRoute({
@@ -380,6 +401,8 @@ const routeTree = rootRoute.addChildren([
     receiptRoute,
     tripRoute,
     tourRoute,
+    productionRoute,
+    productionDetailRoute,
     availabilityRoute,
     reportRoute,
     clubRoute,

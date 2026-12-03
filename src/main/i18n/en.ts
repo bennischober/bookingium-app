@@ -49,6 +49,7 @@ import { shortcutsHelpEn } from './en/shortcutsHelpEn'
 import { taxCodesEn } from './en/taxCodesEn'
 import { tipEn } from './en/tipEn'
 import { tourEn } from './en/tourEn'
+import { productionEn } from './en/productionEn'
 import { tourImportEn } from './en/tourImportEn'
 import { tripsEn } from './en/tripsEn'
 import { uiEn } from './en/uiEn'
@@ -177,6 +178,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...taxCodesEn,
   ...tipEn,
   ...tourEn,
+  ...productionEn,
   ...tourImportEn,
   ...tripsEn,
   ...uiEn,

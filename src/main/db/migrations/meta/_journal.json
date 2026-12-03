@@ -526,6 +526,27 @@
       "when": 1796315571824,
       "tag": "0074_company_legal_form",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796316429879,
+      "tag": "0075_production",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1796318623882,
+      "tag": "0076_production_passes_shifts_tickets",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1796320996746,
+      "tag": "0077_production_ticket_plan",
+      "breakpoints": true
     }
   ]
 }

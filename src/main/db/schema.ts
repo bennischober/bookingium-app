@@ -17,6 +17,13 @@ import { DealMemoStatus } from '../api/schemas/deal_memo.schema'
 import { AdvancingStatus } from '../api/schemas/advancing.schema'
 import { EventStep } from '../api/schemas/event_step.schema'
 import {
+  ActCheck,
+  BudgetKind,
+  PassKind,
+  RightsSociety,
+  TaskCategory
+} from '../api/schemas/production.schema'
+import {
   MarketingActionKind,
   MarketingActionStatus,
   MarketingCategory,
@@ -510,6 +517,16 @@ export const deal_memo = sqliteTable(
     // null = no option. Only meaningful while the event is pending
     option_until: text('option_until'), // YYYY-MM-DD
     option_rank: integer('option_rank'),
+    // An act of our own event (production): we are the promoter. Its stage and set times
+    // (HH:MM) place it in the timetable; null = not an own event / not placed yet
+    production_id: integer('production_id').references((): AnySQLiteColumn => production.id, {
+      onDelete: 'set null'
+    }),
+    stage_id: integer('stage_id').references((): AnySQLiteColumn => production_stage.id, {
+      onDelete: 'set null'
+    }),
+    set_start: text('set_start'),
+    set_end: text('set_end'),
     created_at: text('created_at')
       .default(sql`(datetime('now'))`)
       .notNull(),
@@ -526,6 +543,7 @@ export const deal_memo = sqliteTable(
     index('deal_memo_status_idx').on(table.status),
     index('deal_memo_archived_idx').on(table.archived_at),
     index('deal_memo_tour_idx').on(table.tour),
+    index('deal_memo_production_idx').on(table.production_id),
     oneOf('deal_memo_status_check', 'status', DealMemoStatus.options)
   ]
 )
@@ -2138,6 +2156,188 @@ export const staff_grant = sqliteTable(
 
 // Export all tables as a single schema object
 // Useful for migrations, introspection, and type inference
+// ========================================
+// Own events (Eigenveranstaltung): a festival or show we promote ourselves
+// ========================================
+
+// The event itself; its acts are deal_memo rows with production_id
+export const production = sqliteTable(
+  'production',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    name: text('name').notNull(),
+    start_date: text('start_date').notNull(), // YYYY-MM-DD
+    end_date: text('end_date').notNull(), // YYYY-MM-DD, = start_date for one day
+    // The site: a venue (club or festival ground), null = not chosen yet
+    venue_id: integer('venue_id').references(() => venue.id, { onDelete: 'set null' }),
+    // Who promotes it (Veranstalter): an own company, null = the default company
+    organizer_company_id: integer('organizer_company_id').references(() => company.id, {
+      onDelete: 'set null'
+    }),
+    capacity: integer('capacity'),
+    // Planned gross ticket revenue; the actual comes from the latest sales report
+    ticket_plan_cents: integer('ticket_plan_cents'),
+    // Collecting society the music is reported to: GEMA (DE), AKM (AT), SUISA (CH)
+    rights_society: text('rights_society').default('gema').notNull(),
+    notes: text('notes').default('').notNull(),
+    archived_at: text('archived_at'),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull(),
+    updated_at: text('updated_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    index('production_start_idx').on(table.start_date),
+    oneOf('production_rights_society_check', 'rights_society', RightsSociety.options)
+  ]
+)
+
+// Stages of an own event, in timetable order
+export const production_stage = sqliteTable(
+  'production_stage',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    production_id: integer('production_id')
+      .notNull()
+      .references(() => production.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    position: integer('position').default(0).notNull()
+  },
+  (table) => [index('production_stage_production_idx').on(table.production_id, table.position)]
+)
+
+// What the promoter has from an act (rider, stage plot, set list …) or has done for it; one row
+// per act and item, no row = open
+export const production_act_check = sqliteTable(
+  'production_act_check',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    deal_memo_id: integer('deal_memo_id')
+      .notNull()
+      .references(() => deal_memo.id, { onDelete: 'cascade' }),
+    item: text('item').notNull(),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    uniqueIndex('production_act_check_act_item_idx').on(table.deal_memo_id, table.item),
+    oneOf('production_act_check_item_check', 'item', ActCheck.options)
+  ]
+)
+
+// The promoter's duties (permits, GEMA/AKM, KSK, withholding tax, insurance …), started from the
+// country's preset and editable
+export const production_task = sqliteTable(
+  'production_task',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    production_id: integer('production_id')
+      .notNull()
+      .references(() => production.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    category: text('category').default('other').notNull(),
+    due_date: text('due_date'), // YYYY-MM-DD
+    done_at: text('done_at'), // YYYY-MM-DD
+    notes: text('notes').default('').notNull(),
+    position: integer('position').default(0).notNull(),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    index('production_task_production_idx').on(table.production_id, table.position),
+    oneOf('production_task_category_check', 'category', TaskCategory.options)
+  ]
+)
+
+// Budget of an own event besides the act fees (those come from the acts): planned and actual
+export const production_budget_line = sqliteTable(
+  'production_budget_line',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    production_id: integer('production_id')
+      .notNull()
+      .references(() => production.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    label: text('label').notNull(),
+    planned_cents: integer('planned_cents').default(0).notNull(),
+    actual_cents: integer('actual_cents'),
+    position: integer('position').default(0).notNull()
+  },
+  (table) => [
+    index('production_budget_line_production_idx').on(table.production_id, table.position),
+    oneOf('production_budget_line_kind_check', 'kind', BudgetKind.options)
+  ]
+)
+
+// Passes and guest list of an own event: an act's crew and guests, press, our staff
+export const production_pass = sqliteTable(
+  'production_pass',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    production_id: integer('production_id')
+      .notNull()
+      .references(() => production.id, { onDelete: 'cascade' }),
+    // The act whose crew or guest it is, null for the event's own
+    deal_memo_id: integer('deal_memo_id').references(() => deal_memo.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    kind: text('kind').notNull(),
+    date: text('date'), // YYYY-MM-DD, null = every day
+    issued: integer('issued', { mode: 'boolean' }).default(false).notNull(),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    index('production_pass_production_idx').on(table.production_id),
+    index('production_pass_act_idx').on(table.deal_memo_id),
+    oneOf('production_pass_kind_check', 'kind', PassKind.options)
+  ]
+)
+
+// Helper shifts of an own event (Einlass, Bar, Auf-/Abbau …) with the names of who works them
+export const production_shift = sqliteTable(
+  'production_shift',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    production_id: integer('production_id')
+      .notNull()
+      .references(() => production.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(),
+    start: text('start').notNull(), // HH:MM
+    end: text('end').notNull(), // HH:MM, before start = next day
+    area: text('area').notNull(),
+    needed: integer('needed').default(1).notNull(),
+    // One name per line
+    helpers: text('helpers').default('').notNull()
+  },
+  (table) => [index('production_shift_production_idx').on(table.production_id, table.date)]
+)
+
+// Tickets sold as of a day (from the ticketing system, typed in); one report per event and day
+export const production_ticket_report = sqliteTable(
+  'production_ticket_report',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    production_id: integer('production_id')
+      .notNull()
+      .references(() => production.id, { onDelete: 'cascade' }),
+    report_date: text('report_date').notNull(),
+    sold: integer('sold').notNull(),
+    revenue_cents: integer('revenue_cents'),
+    note: text('note').default('').notNull(),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    uniqueIndex('production_ticket_report_day_idx').on(table.production_id, table.report_date)
+  ]
+)
+
 export const schema = {
   address,
   contact,
@@ -2203,5 +2403,13 @@ export const schema = {
   mail_rule,
   mail_rule_hit,
   employee,
-  staff_grant
+  staff_grant,
+  production,
+  production_stage,
+  production_act_check,
+  production_task,
+  production_budget_line,
+  production_pass,
+  production_shift,
+  production_ticket_report
 }

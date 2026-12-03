@@ -43,7 +43,16 @@ export const MERGE_ORDER: readonly string[] = [
   'venue_genre',
   'company_genre',
   'band_genre',
+  // own events before their acts (deal_memo.production_id / stage_id)
+  'production',
+  'production_stage',
   'deal_memo',
+  'production_act_check',
+  'production_task',
+  'production_budget_line',
+  'production_pass',
+  'production_shift',
+  'production_ticket_report',
   'deal_memo_deposit',
   'itinerary',
   'company_invoice_settings',
@@ -187,6 +196,10 @@ export function keyOf(table: string, row: Row): string | null {
       return key(row.deal_memo_id)
     case 'event_step_done':
       return key(row.deal_memo_id, row.step)
+    case 'production_act_check':
+      return key(row.deal_memo_id, row.item)
+    case 'production_ticket_report':
+      return key(row.production_id, row.report_date)
     case 'company_invoice_settings':
       return key(row.company_id)
     case 'invoice':

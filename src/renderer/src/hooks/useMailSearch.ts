@@ -46,11 +46,11 @@ export function useMailSearch({ accountId, ready }: { accountId: string; ready: 
   const searchInput = useDebounced({ query: query.trim(), ...filters }, 180)
   const hasFilter = Boolean(
     searchInput.from ||
-      searchInput.after ||
-      searchInput.before ||
-      searchInput.hasAttachment ||
-      searchInput.unread ||
-      searchInput.flagged
+    searchInput.after ||
+    searchInput.before ||
+    searchInput.hasAttachment ||
+    searchInput.unread ||
+    searchInput.flagged
   )
   const searching = searchInput.query.length >= MIN_QUERY_LENGTH || hasFilter
   const searchFilters: SearchFilters = {
