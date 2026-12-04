@@ -32,7 +32,18 @@ export function AppSidebar({
   const routerState = useRouterState()
   const currentPath = routerState.location.pathname
   const routeShown = useRouteShown()
-  const navGroups = getGroupedRoutes((route) => routeShown(route.path))
+  // Pages most agencies never use join the menu once they hold something (or are open); search
+  // and "+ Neu" reach them before that
+  const hasProductions = (trpcReact.production.list.useQuery().data?.length ?? 0) > 0
+  const hasReleases = (trpcReact.release.listAll.useQuery().data?.length ?? 0) > 0
+  const inUse = (path: string) =>
+    isRouteActive(path, currentPath) ||
+    (path === ROUTES.productions.path
+      ? hasProductions
+      : path === ROUTES.releases.path
+        ? hasReleases
+        : true)
+  const navGroups = getGroupedRoutes((route) => routeShown(route.path) && inUse(route.path))
   // Follow-ups due today or overdue, as a count on the Dashboard item
   const followUps = trpcReact.followUp.listOpen.useQuery()
   const dueCount = countDue(followUps.data ?? [])

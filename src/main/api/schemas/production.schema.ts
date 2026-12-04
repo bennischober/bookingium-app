@@ -94,6 +94,8 @@ export const ProductionListItemDto = z.object({
   venueName: z.string().nullable(),
   actCount: z.number(),
   openTasks: z.number(),
+  /** open duties overdue or due within the next DUE_DAYS days */
+  dueTasks: z.number(),
   archived: z.boolean()
 })
 export type ProductionListItemDto = z.infer<typeof ProductionListItemDto>

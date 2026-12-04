@@ -238,7 +238,8 @@ const SearchButton = () => {
 
   const grouped = search.data?.results ?? []
 
-  const events = grouped.filter((r) => r.type === 'event')
+  // Own events sit with the events: to the user both are events
+  const events = grouped.filter((r) => r.type === 'event' || r.type === 'production')
   const bands = grouped.filter((r) => r.type === 'band')
   const companies = grouped.filter((r) => r.type === 'company')
   const persons = grouped.filter((r) => r.type === 'person')
@@ -549,7 +550,7 @@ const SearchButton = () => {
               <CommandGroup heading={t('Einträge: Events')}>
                 {eventsQuickList.map((event) => (
                   <CommandItem
-                    key={`event-${event.id}`}
+                    key={`${event.type}-${event.id}`}
                     value={`${event.label} event gig show`}
                     keywords={['event', 'gig', 'show']}
                     onSelect={() =>

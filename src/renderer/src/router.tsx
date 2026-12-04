@@ -20,10 +20,7 @@ import TripPage from '@/pages/TripPage'
 import TourPage from '@/pages/TourPage'
 import ProductionPage from '@/pages/ProductionPage'
 import ProductionDetailPage from '@/pages/ProductionDetailPage'
-import {
-  isProductionTab,
-  type ProductionTab
-} from '@/components/production/productionFormat'
+import { isProductionTab, type ProductionTab } from '@/components/production/productionFormat'
 import AvailabilityPage from '@/pages/AvailabilityPage'
 import ReportPage from '@/pages/ReportPage'
 import EventPage from '@/pages/EventPage'
@@ -162,6 +159,7 @@ const tourRoute = createRoute({
 const productionRoute = createRoute({
   getParentRoute: () => appLayoutRoute,
   path: ROUTES.productions.path,
+  validateSearch: validateListSearch,
   component: ProductionPage
 })
 
