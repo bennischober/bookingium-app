@@ -120,23 +120,23 @@ describe('merging persons', () => {
       )
     const keep = await create('Feldweise', {
       email: 'kim@example.test',
-      phone: '+49 30 111',
+      phone: '+49 30 1111111',
       homepage: 'https://kim.example.test'
     })
     const drop = await create('Feldweise', {
       email: 'kim.alt@example.test',
-      phone: '+49 30 222',
-      mobilePhone: '+49 170 333'
+      phone: '+49 30 2222222',
+      mobilePhone: '+49 170 3333333'
     })
 
     const preview = merge().preview({ kind: 'person', keepId: keep.id, dropId: drop.id })
     expect(preview.fields).toContainEqual({
       key: 'contact.phone',
       label: 'Telefon',
-      keep: '+49 30 111',
-      drop: '+49 30 222'
+      keep: '+49 30 1111111',
+      drop: '+49 30 2222222'
     })
-    expect(preview.fills).toContainEqual({ label: 'Handy', value: '+49 170 333' })
+    expect(preview.fills).toContainEqual({ label: 'Handy', value: '+49 170 3333333' })
     expect(preview.fills).toContainEqual({ label: 'Weitere E-Mail', value: 'kim.alt@example.test' })
 
     merge().merge({ kind: 'person', keepId: keep.id, dropId: drop.id, take: ['contact.phone'] })
@@ -148,8 +148,8 @@ describe('merging persons', () => {
       .get()!
     expect(contact).toMatchObject({
       email: 'kim@example.test',
-      phone: '+49 30 222',
-      mobile_phone: '+49 170 333',
+      phone: '+49 30 2222222',
+      mobile_phone: '+49 170 3333333',
       homepage: 'https://kim.example.test'
     })
   })
