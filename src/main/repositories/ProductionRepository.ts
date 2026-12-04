@@ -28,11 +28,19 @@ const p = schema.production
 
 @injectable()
 export class ProductionRepository {
-  list() {
+  /** @param dueBy open duties due on or before this day count as due */
+  list(dueBy: string) {
     const acts = sql<number>`(select count(*) from ${schema.deal_memo} where ${schema.deal_memo.production_id} = ${p.id})`
     const openTasks = sql<number>`(select count(*) from ${schema.production_task} where ${schema.production_task.production_id} = ${p.id} and ${schema.production_task.done_at} is null)`
+    const dueTasks = sql<number>`(select count(*) from ${schema.production_task} where ${schema.production_task.production_id} = ${p.id} and ${schema.production_task.done_at} is null and ${schema.production_task.due_date} <= ${dueBy})`
     return db
-      .select({ production: p, venueName: schema.venue.name, actCount: acts, openTasks })
+      .select({
+        production: p,
+        venueName: schema.venue.name,
+        actCount: acts,
+        openTasks,
+        dueTasks
+      })
       .from(p)
       .leftJoin(schema.venue, eq(schema.venue.id, p.venue_id))
       .orderBy(sql`${p.start_date} desc`)

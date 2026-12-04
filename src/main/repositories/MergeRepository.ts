@@ -23,7 +23,8 @@ import type {
  * here) and the three references by type and id (documents, mail links, mail rules). A link row
  * that the kept record already has (the same person in a band twice) is dropped; any other
  * clash stops the merge before anything is written. Empty fields of the kept record are filled
- * from the other one, differing ones as the user chose; notes are joined.
+ * from the other one, differing ones as the user chose (contact fields one by one); notes are
+ * joined.
  *
  * Plain SQL statements on the same connection inside one transaction, so the sync triggers
  * record every change like any other write and another computer receives the merge as updates
@@ -31,6 +32,13 @@ import type {
  */
 
 type Row = Record<string, unknown>
+
+/** Contact fields offered one by one when both records have a contact (key `contact.<column>`) */
+const CONTACT_FIELDS = [
+  ['phone', 'Telefon'],
+  ['mobile_phone', 'Handy'],
+  ['homepage', 'Website']
+] as const
 
 /** Per kind: its table, the fields offered as a choice (column → label) and its name */
 const KINDS: Record<
@@ -189,7 +197,18 @@ export class MergeRepository {
       .from(schema.contact)
       .where(eq(schema.contact.id, Number(contactId)))
       .get()
-    return contact ? [contact.email, contact.phone].filter(Boolean).join(' · ') : ''
+    return contact
+      ? [contact.email, contact.phone, contact.mobile_phone].filter(Boolean).join(' · ')
+      : ''
+  }
+
+  private contact(contactId: unknown) {
+    if (!filled(contactId)) return undefined
+    return db
+      .select()
+      .from(schema.contact)
+      .where(eq(schema.contact.id, Number(contactId)))
+      .get()
   }
 
   private addressLine(addressId: unknown): string {
@@ -219,15 +238,33 @@ export class MergeRepository {
       else if (text(keep[column]) !== text(drop[column]))
         fields.push({ key: column, label, keep: text(keep[column]), drop: text(drop[column]) })
     }
-    for (const [key, label, line] of [
-      ['address_id', 'Adresse', (id: unknown) => this.addressLine(id)],
-      ['contact_id', 'Kontakt (E-Mail, Telefon)', (id: unknown) => this.contactLine(id)]
-    ] as const) {
-      const keepLine = line(keep[key])
-      const dropLine = line(drop[key])
-      if (!dropLine) continue
-      if (!keepLine) fills.push({ label, value: dropLine })
-      else if (keepLine !== dropLine) fields.push({ key, label, keep: keepLine, drop: dropLine })
+    const keepAddress = this.addressLine(keep.address_id)
+    const dropAddress = this.addressLine(drop.address_id)
+    if (dropAddress && !keepAddress) fills.push({ label: 'Adresse', value: dropAddress })
+    else if (dropAddress && keepAddress !== dropAddress)
+      fields.push({ key: 'address_id', label: 'Adresse', keep: keepAddress, drop: dropAddress })
+    // Contact: field by field, so a mobile number of the other record can stay next to the
+    // kept e-mail; the other e-mail addresses are added, not chosen
+    const keepContact = this.contact(keep.contact_id)
+    const dropContact = this.contact(drop.contact_id)
+    if (dropContact && !keepContact) {
+      fills.push({ label: 'Kontakt (E-Mail, Telefon)', value: this.contactLine(drop.contact_id) })
+    } else if (dropContact && keepContact) {
+      for (const [column, label] of CONTACT_FIELDS) {
+        const value = text(dropContact[column])
+        if (!value) continue
+        if (!text(keepContact[column])) fills.push({ label, value })
+        else if (text(keepContact[column]) !== value)
+          fields.push({
+            key: `contact.${column}`,
+            label,
+            keep: text(keepContact[column]),
+            drop: value
+          })
+      }
+      const email = dropContact.email.trim()
+      if (email && email.toLowerCase() !== keepContact.email.trim().toLowerCase())
+        fills.push({ label: keepContact.email ? 'Weitere E-Mail' : 'E-Mail', value: email })
     }
     if (filled(drop.notes) && text(drop.notes) !== text(keep.notes))
       fills.push({ label: 'Anmerkungen (werden angehängt)', value: text(drop.notes) })
@@ -298,14 +335,16 @@ export class MergeRepository {
       // ---- address and contact ----
       for (const key of ['address_id', 'contact_id'] as const) {
         if (!(key in keep)) continue
-        if (filled(drop[key]) && (!filled(keep[key]) || take.has(key))) set[key] = drop[key]
+        // the contact is merged field by field below, only the address is a choice
+        const chosen = key === 'address_id' && take.has(key)
+        if (filled(drop[key]) && (!filled(keep[key]) || chosen)) set[key] = drop[key]
       }
       const keptContact = (set.contact_id ?? keep.contact_id) as number | null
       const otherContact = (keptContact === keep.contact_id ? drop.contact_id : keep.contact_id) as
         | number
         | null
       if (filled(keptContact) && filled(otherContact) && keptContact !== otherContact) {
-        this.mergeContacts(Number(keptContact), Number(otherContact))
+        this.mergeContacts(Number(keptContact), Number(otherContact), take)
       }
 
       // unique columns (Kundennummer) must leave the removed record first
@@ -374,7 +413,7 @@ export class MergeRepository {
   }
 
   /** The other contact's addresses join the kept one as further addresses; empty fields fill */
-  private mergeContacts(keptId: number, otherId: number): void {
+  private mergeContacts(keptId: number, otherId: number, take: Set<string>): void {
     const kept = db.select().from(schema.contact).where(eq(schema.contact.id, keptId)).get()
     const other = db.select().from(schema.contact).where(eq(schema.contact.id, otherId)).get()
     if (!kept || !other) return
@@ -408,9 +447,10 @@ export class MergeRepository {
     }
     const fill: Partial<typeof schema.contact.$inferInsert> = {}
     if (!kept.email && other.email) fill.email = other.email
-    if (!kept.phone && other.phone) fill.phone = other.phone
-    if (!kept.mobile_phone && other.mobile_phone) fill.mobile_phone = other.mobile_phone
-    if (!kept.homepage && other.homepage) fill.homepage = other.homepage
+    for (const [column] of CONTACT_FIELDS) {
+      if (other[column] && (!kept[column] || take.has(`contact.${column}`)))
+        fill[column] = other[column]
+    }
     if (other.no_advertising) fill.no_advertising = true
     if (Object.keys(fill).length > 0) {
       db.update(schema.contact).set(fill).where(eq(schema.contact.id, keptId)).run()

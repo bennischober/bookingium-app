@@ -10,6 +10,7 @@ import { t } from '../../../../main/i18n/translate'
 // form on its list page (?create=true, see useListSearchActions)
 const CREATE_ITEMS = [
   { label: TERMS.event.singular, route: ROUTES.events },
+  { label: t('Eigenes Event'), route: ROUTES.productions },
   { label: TERMS.invoice.singular, route: ROUTES.invoices },
   { label: TERMS.band.singular, route: ROUTES.bands },
   { label: TERMS.person.singular, route: ROUTES.persons },
@@ -17,6 +18,7 @@ const CREATE_ITEMS = [
   { label: TERMS.club.singular, route: ROUTES.clubs },
   { label: TERMS.festival.singular, route: ROUTES.festivals },
   { label: TERMS.hotel.singular, route: ROUTES.hotels },
+  { label: t('Release'), route: ROUTES.releases },
   { label: TERMS.bank.singular, route: ROUTES.banks }
 ]
 

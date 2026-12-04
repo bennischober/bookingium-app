@@ -31,6 +31,9 @@ import {
 } from '../api/schemas/production.schema'
 import { localIsoDate } from '../utils/localDate'
 
+/** A duty shows as due on the dashboard this many days before its date */
+export const DUE_DAYS = 7
+
 // Own events (Eigenveranstaltung): assembles the event page and starts a new event with the
 // duties and collecting society of the promoter's country
 
@@ -38,8 +41,11 @@ import { localIsoDate } from '../utils/localDate'
 export class ProductionService {
   constructor(@inject(ProductionRepository) private repository: ProductionRepository) {}
 
-  list(): ProductionListItemDto[] {
-    return this.repository.list().map((row) => ({
+  /** @param today due duties are those due within DUE_DAYS of it */
+  list(today: string = localIsoDate()): ProductionListItemDto[] {
+    const [year, month, day] = today.split('-').map(Number)
+    const dueBy = localIsoDate(new Date(year, month - 1, day + DUE_DAYS))
+    return this.repository.list(dueBy).map((row) => ({
       id: row.production.id,
       name: row.production.name,
       startDate: row.production.start_date,
@@ -47,6 +53,7 @@ export class ProductionService {
       venueName: row.venueName,
       actCount: Number(row.actCount),
       openTasks: Number(row.openTasks),
+      dueTasks: Number(row.dueTasks),
       archived: row.production.archived_at !== null
     }))
   }

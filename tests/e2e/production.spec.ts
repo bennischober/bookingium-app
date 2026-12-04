@@ -68,9 +68,12 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
     companyId: company.id
   })
 
-  await page.getByRole('link', { name: 'Eigene Events' }).click()
-  await expect(page.getByRole('heading', { name: 'Eigene Events' })).toBeVisible()
-  await page.getByRole('button', { name: 'Neues Event' }).click()
+  // Not in the menu before the first own event: "+ Neu" starts it
+  await expect(
+    page.getByLabel('Hauptnavigation').getByRole('link', { name: 'Eigene Events' })
+  ).toHaveCount(0)
+  await page.getByRole('button', { name: 'Neu anlegen' }).click()
+  await page.getByRole('menuitem', { name: 'Eigenes Event' }).click()
   await page.getByLabel('Name').fill('Summer Sound 2027')
   await page.getByLabel('Erster Tag').fill('2027-07-16')
   await page.getByLabel('Letzter Tag').fill('2027-07-17')
@@ -78,6 +81,9 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
   await page.getByRole('button', { name: 'Anlegen' }).click()
 
   await expect(page.getByRole('heading', { name: 'Summer Sound 2027' })).toBeVisible()
+  await expect(
+    page.getByLabel('Hauptnavigation').getByRole('link', { name: 'Eigene Events' })
+  ).toBeVisible()
   const id = Number(page.url().match(/productions\/(\d+)/)?.[1])
   const stages = (await trpc<{ stages: Array<{ id: number }> }>('query', 'production.get', { id }))
     .stages
@@ -104,7 +110,9 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
   await shot('timetable')
 
   await page.getByRole('tab', { name: /Acts & Advancing/ }).click()
-  await page.getByRole('checkbox', { name: 'Die Beispiele: Rider' }).check()
+  // Checked once the save comes back, so click and wait instead of check()
+  await page.getByRole('checkbox', { name: 'Die Beispiele: Rider' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Die Beispiele: Rider' })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Die Beispiele: Rider' })).toBeChecked()
   await shot('acts')
 
@@ -118,7 +126,8 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
   await page.getByRole('tab', { name: 'Pässe & Gäste' }).click()
   await page.getByLabel('Name für den Pass').fill('Erika Beispiel')
   await page.getByRole('button', { name: 'Hinzufügen' }).click()
-  await page.getByRole('checkbox', { name: 'Erika Beispiel: ausgegeben' }).check()
+  await page.getByRole('checkbox', { name: 'Erika Beispiel: ausgegeben' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Erika Beispiel: ausgegeben' })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: 'Erika Beispiel: ausgegeben' })).toBeChecked()
   await shot('passes')
 

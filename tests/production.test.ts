@@ -7,6 +7,7 @@ import { ProductionService } from '../src/main/services/ProductionService'
 import { CompanyService } from '../src/main/services/CompanyService'
 import { BandService } from '../src/main/services/BandService'
 import { OpenItemsService } from '../src/main/services/OpenItemsService'
+import { SearchService } from '../src/main/services/SearchService'
 import {
   applicableChecks,
   rightsSocietyOf,
@@ -87,6 +88,29 @@ describe('ProductionService', () => {
     expect(production.rightsSociety).toBe('akm')
     expect(production.stages.map((stage) => stage.name)).toEqual(['Hauptbühne'])
     expect(production.tasks.some((task) => task.title.includes('AKM'))).toBe(true)
+  })
+
+  it('counts duties due within a week for the dashboard and finds the event in search', async () => {
+    const { service, id } = await setup()
+    const dueOn = (today: string) => service.list(today).find((entry) => entry.id === id)!.dueTasks
+    expect(dueOn('2000-01-01')).toBe(0)
+    service.saveTask({
+      productionId: id,
+      title: 'Bühne',
+      category: 'other',
+      dueDate: '2000-01-08',
+      notes: ''
+    })
+    expect(dueOn('2000-01-01')).toBe(1) // seven days ahead counts
+    expect(dueOn('1999-12-31')).toBe(0)
+    const task = service.get(id).tasks.find((entry) => entry.title === 'Bühne')!
+    service.setTaskDone(task.id, true)
+    expect(dueOn('2000-01-01')).toBe(0)
+
+    const found = await container.resolve(SearchService).search('Summer Sound')
+    expect(found.results.some((result) => result.type === 'production' && result.id === id)).toBe(
+      true
+    )
   })
 
   it('books acts as events with the promoter checklist, outside the agency open points', async () => {

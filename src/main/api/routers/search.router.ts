@@ -7,7 +7,7 @@ const t = initTRPC.create()
 const searchService = container.resolve(SearchService)
 
 export const SearchResultItem = z.object({
-  // Business object type: 'event' | 'band' | 'company' | 'person' | 'venue' | 'hotel' | 'invoice' | 'document'
+  // Business object type: 'event' | 'production' | 'band' | 'company' | 'person' | 'venue' | 'hotel' | 'invoice' | 'document'
   type: z.string(),
   id: z.number(),
   // Primary display label

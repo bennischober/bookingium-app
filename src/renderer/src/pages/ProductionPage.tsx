@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { ListPageHeader } from '@/components/ListPageHeader'
 import { ProductionDialog } from '@/components/production/ProductionDialog'
 import { EmptyState } from '@/components/load-states'
+import { useListSearchActions } from '@/hooks/useListSearchActions'
 import { t } from '../../../main/i18n/translate'
 
 /** Own events (festivals, shows we promote), newest first */
@@ -16,6 +17,8 @@ export default function ProductionPage() {
   const list = trpcReact.production.list.useQuery()
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  // "+ Neu" → Eigenes Event
+  useListSearchActions({ onCreate: () => setCreating(true) })
   const all = list.data ?? []
   const shown = all.filter((entry) => showArchived || !entry.archived)
 
@@ -74,6 +77,12 @@ export default function ProductionPage() {
               <span className={cn(entry.openTasks > 0 && 'text-amber-700 dark:text-amber-400')}>
                 {t('{{count}} offene Pflichten', { count: entry.openTasks })}
               </span>
+              {entry.dueTasks > 0 && (
+                <span className="text-amber-700 dark:text-amber-400">
+                  {' '}
+                  {t('({{count}} fällig)', { count: entry.dueTasks })}
+                </span>
+              )}
             </p>
           </button>
         ))}

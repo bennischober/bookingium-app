@@ -112,6 +112,48 @@ describe('merging persons', () => {
     ).toBeUndefined()
   })
 
+  it('offers contact fields one by one and keeps a mobile number of the other', async () => {
+    const people = container.resolve(PersonService)
+    const create = (lastName: string, contact: object) =>
+      people.createPerson(
+        CreatePersonInput.parse({ firstName: 'Kim', lastName, notes: null, contact })
+      )
+    const keep = await create('Feldweise', {
+      email: 'kim@example.test',
+      phone: '+49 30 1111111',
+      homepage: 'https://kim.example.test'
+    })
+    const drop = await create('Feldweise', {
+      email: 'kim.alt@example.test',
+      phone: '+49 30 2222222',
+      mobilePhone: '+49 170 3333333'
+    })
+
+    const preview = merge().preview({ kind: 'person', keepId: keep.id, dropId: drop.id })
+    expect(preview.fields).toContainEqual({
+      key: 'contact.phone',
+      label: 'Telefon',
+      keep: '+49 30 1111111',
+      drop: '+49 30 2222222'
+    })
+    expect(preview.fills).toContainEqual({ label: 'Handy', value: '+49 170 3333333' })
+    expect(preview.fills).toContainEqual({ label: 'Weitere E-Mail', value: 'kim.alt@example.test' })
+
+    merge().merge({ kind: 'person', keepId: keep.id, dropId: drop.id, take: ['contact.phone'] })
+    const kept = db().select().from(schema.person).where(eq(schema.person.id, keep.id)).get()!
+    const contact = db()
+      .select()
+      .from(schema.contact)
+      .where(eq(schema.contact.id, kept.contact_id!))
+      .get()!
+    expect(contact).toMatchObject({
+      email: 'kim@example.test',
+      phone: '+49 30 2222222',
+      mobile_phone: '+49 170 3333333',
+      homepage: 'https://kim.example.test'
+    })
+  })
+
   it('suggests a person with the same email', async () => {
     const a = await person('Max', 'Muster', 'max@example.test')
     const b = await person('Maximilian', 'Muster', 'max@example.test')

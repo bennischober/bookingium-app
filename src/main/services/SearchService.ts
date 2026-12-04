@@ -1,6 +1,6 @@
 import { injectable } from 'tsyringe'
 import { container } from 'tsyringe'
-import { and, desc, eq, like, or, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, like, or, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
 import { DocumentRepository } from '../repositories/DocumentRepository'
@@ -136,6 +136,19 @@ export class SearchService {
         .limit(perTypeLimit)
     ])
 
+    // Own events (festivals we promote), listed with the events
+    const productions = db
+      .select({
+        id: schema.production.id,
+        name: schema.production.name,
+        date: schema.production.start_date
+      })
+      .from(schema.production)
+      .where(and(isNull(schema.production.archived_at), like(schema.production.name, pattern)))
+      .orderBy(desc(schema.production.start_date))
+      .limit(perTypeLimit)
+      .all()
+
     // The owner label is one lookup per document (at most perTypeLimit); the repository owns
     // how a record names itself ("2026-06-11 The New Roses München" for an event)
     const documentRepository = container.resolve(DocumentRepository)
@@ -153,6 +166,15 @@ export class SearchService {
         sublabel: `${event.date}${event.status ? ` · ${event.status}` : ''}`,
         route: '/events/$eventId',
         routeParams: { eventId: String(event.id) },
+        filePath: null
+      })),
+      ...productions.map((production) => ({
+        type: 'production' as const,
+        id: production.id,
+        label: production.name,
+        sublabel: `${production.date} · Eigenes Event`,
+        route: '/productions/$productionId',
+        routeParams: { productionId: String(production.id) },
         filePath: null
       })),
       ...bands.map((band) => ({
