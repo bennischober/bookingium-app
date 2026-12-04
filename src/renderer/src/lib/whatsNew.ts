@@ -9,10 +9,10 @@ export const WHATS_NEW: Record<string, string[]> = {
     ),
     t(
       'Eigene Events im Alltag: Fällige Pflichten (z. B. GEMA/AKM-Anmeldung) stehen eine Woche vorher auf dem Dashboard, und die Suche (Ctrl+K) findet eigene Events.'
-    )
+    ),
     t(
       'Zusammenführen: Telefon, Handy und Website wählst du einzeln – so bleibt z. B. die Handynummer des einen Eintrags im anderen erhalten. Die Vorschau zeigt, welche Nummern und E-Mails übernommen werden.'
-    ),
+    )
   ],
   '1.14': [
     t(
