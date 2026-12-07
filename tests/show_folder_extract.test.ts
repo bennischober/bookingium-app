@@ -6,6 +6,7 @@ import {
   classifyShowFile,
   emailOf,
   extractShowFacts,
+  hotelNameOf,
   joinDigits,
   mergeShowFacts,
   moneyOf,
@@ -312,5 +313,38 @@ describe('club or festival', () => {
     const facts = extractShowFacts(file, 'venue_spec', BAND)
     expect(facts.venue).toMatchObject({ name: 'Muster', kind: 'festival' })
     expect(facts.contacts[0]).toMatchObject({ name: 'Anna Beispiel', side: 'venue' })
+  })
+})
+
+describe('hotel names', () => {
+  it('reads no hotel from lines that say there is none or count rooms', () => {
+    for (const line of [
+      'kein Hotel',
+      'K ein Hotel vereinbart',
+      'No Hotel',
+      'BUY OUT',
+      'Hotel Buyout 80 €',
+      'Nightliner',
+      '7 EZ +',
+      '2 DZ, 1 EZ',
+      'Hotels',
+      'Hotel s',
+      'Straße:',
+      '----',
+      'tba',
+      'Please get in touch with the artist production/hotel host IN ADVANCE. They will tell'
+    ])
+      expect(hotelNameOf(line), line).toBe('')
+  })
+
+  it('keeps real names and mends torn words', () => {
+    expect(hotelNameOf('Intercity Hote l Musterstadt')).toBe('Intercity Hotel Musterstadt')
+    expect(hotelNameOf('G arni Hotel Beispielstadt - Nord')).toBe(
+      'Garni Hotel Beispielstadt - Nord'
+    )
+    expect(hotelNameOf('Muster Hotel Lehrte,')).toBe('Muster Hotel Lehrte')
+    expect(hotelNameOf('25hours Hotel Beispiel')).toBe('25hours Hotel Beispiel')
+    expect(hotelNameOf('Novotel Musterstadt')).toBe('Novotel Musterstadt')
+    expect(hotelNameOf('Hotel im Gvz')).toBe('Hotel im Gvz')
   })
 })

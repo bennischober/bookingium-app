@@ -761,7 +761,7 @@ export function extractShowFacts(
     if (/^hotel\s*:/i.test(segment)) {
       section = 'hotel'
       const hotel = stripRemark(segment.replace(/^hotel\s*:/i, '')).replace(/[.,;:]+$/, '')
-      facts.hotel.name = isPlaceholder(hotel) || hotel.split(' ').length > 8 ? '' : hotel
+      facts.hotel.name = hotelNameOf(hotel)
       continue
     }
     if (/^(contacts?|kontakte?|ansprechpartner)\s*:?$/i.test(segment)) {
@@ -1317,6 +1317,28 @@ export function cleanPlaceName(raw: string): string {
     /^(festival|open air|openair|club|venue|location|halle|stage|buehne|gelaende|konzert|event)$/.test(
       keyOf(value)
     )
+  )
+    return ''
+  return value
+}
+
+/**
+ * A hotel's name from a sheet's "Hotel:" line, '' when the line says there is none: "kein Hotel",
+ * "K ein Hotel vereinbart", "No Hotel", "BUY OUT", "Nightliner", "7 EZ + 2 DZ", "Hotels". Torn
+ * words are mended ("Intercity Hote l Freiburg").
+ */
+export function hotelNameOf(raw: string): string {
+  const value = cleanPlaceName(raw)
+  const key = keyOf(value)
+  if (
+    !key ||
+    /^(kein|keine|keins|no|none|ohne|nicht|entfaellt|selbst|self|eigene?)\b/.test(key) ||
+    /buy ?out|nightliner|night liner|sleeper|tourbus|wird gestellt|vereinbart|organisiert/.test(
+      key
+    ) ||
+    // room counts ("7 EZ +", "2 DZ", "3 rooms") instead of a name
+    /\b(ez|dz|mbz|einzelzimmer|doppelzimmer|zimmer|rooms?)\b/.test(key) ||
+    /^(hotel|hotels|unterkunft|accommodation|hostel|pension)$/.test(key)
   )
     return ''
   return value
