@@ -264,6 +264,29 @@ export const SaveStageInput = z.object({
 })
 export type SaveStageInput = z.infer<typeof SaveStageInput>
 
+export const SortFolderInput = z.object({
+  productionId: Id,
+  /** Dropped or picked files and folders */
+  paths: z.array(z.string().min(1)).min(1).max(200)
+})
+export type SortFolderInput = z.infer<typeof SortFolderInput>
+
+const FolderGroup = z.object({
+  bandId: z.number(),
+  bandName: z.string(),
+  /** The act's event; null for a stored band that is no act of this event yet */
+  eventId: z.number().nullable(),
+  paths: z.array(z.string())
+})
+
+/** An own event's folder sorted by act */
+export const ProductionFolderDto = z.object({
+  acts: z.array(FolderGroup),
+  newBands: z.array(FolderGroup),
+  unmatched: z.array(z.object({ path: z.string(), name: z.string() }))
+})
+export type ProductionFolderDto = z.infer<typeof ProductionFolderDto>
+
 export const AddActInput = z.object({
   productionId: Id,
   bandId: Id,

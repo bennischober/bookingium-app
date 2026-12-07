@@ -176,7 +176,14 @@ function LastTicketReport({ eventId, settled }: { eventId: number; settled: numb
   )
 }
 
-export function SettlementTab({ eventId }: { eventId: number }) {
+export function SettlementTab({
+  eventId,
+  ownEvent = false
+}: {
+  eventId: number
+  /** An act of our own event: we are the promoter, the settlement is ours with the act */
+  ownEvent?: boolean
+}) {
   const utils = trpcReact.useUtils()
   const navigate = useNavigate()
   const query = trpcReact.settlement.get.useQuery({ eventId })
@@ -286,11 +293,17 @@ export function SettlementTab({ eventId }: { eventId: number }) {
       <DropOverlay
         show={dragging}
         title={t('Abrechnung hier ablegen')}
-        hint={t('Die Excel-Datei des Veranstalters (.xlsx) wird eingelesen.')}
+        hint={
+          ownEvent
+            ? t('Die Excel-Abrechnung mit dem Act (.xlsx) wird eingelesen.')
+            : t('Die Excel-Datei des Veranstalters (.xlsx) wird eingelesen.')
+        }
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{t('Abrechnung des Veranstalters')}</h2>
+          <h2 className="text-lg font-semibold">
+            {ownEvent ? t('Abrechnung mit dem Act') : t('Abrechnung des Veranstalters')}
+          </h2>
           <p className="text-sm text-muted-foreground">
             {sourceFileName
               ? t('Aus „{{sourceFileName}}“', { sourceFileName })

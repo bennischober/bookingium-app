@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { Archive, ArchiveRestore, ArrowLeft, Pencil } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, FolderInput, Pencil } from 'lucide-react'
 import { trpcReact } from '@/lib/trpc'
 import { toast } from '@/lib/toast'
 import { cn, formatShortDate } from '@/lib/utils'
@@ -15,6 +15,7 @@ import { PassesTab } from '@/components/production/PassesTab'
 import { ShiftsTab } from '@/components/production/ShiftsTab'
 import { TicketsTab } from '@/components/production/TicketsTab'
 import { ProductionDialog } from '@/components/production/ProductionDialog'
+import { ProductionFolderDialog } from '@/components/production/ProductionFolderDialog'
 import { eur } from '@/components/production/money'
 import {
   dateRange,
@@ -190,6 +191,7 @@ export default function ProductionDetailPage() {
     onError: (error) => toast.error(t('Nicht gespeichert'), { description: error.message })
   })
   const [editing, setEditing] = useState(false)
+  const [readingFolder, setReadingFolder] = useState(false)
   const tab = search.tab ?? 'overview'
   const setTab = (next: ProductionTab) =>
     void navigate({
@@ -234,6 +236,15 @@ export default function ProductionDetailPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setReadingFolder(true)}
+            title={t('Verträge, Rechnungen, Daysheets und Abrechnungen der Acts einlesen')}
+          >
+            <FolderInput className="h-4 w-4" />
+            {t('Ordner einlesen')}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
             <Pencil className="h-4 w-4" />
             {t('Bearbeiten')}
@@ -254,6 +265,12 @@ export default function ProductionDetailPage() {
         </div>
       </div>
       {editing && <ProductionDialog production={production} open onOpenChange={setEditing} />}
+      <ProductionFolderDialog
+        productionId={production.id}
+        startDate={production.startDate}
+        open={readingFolder}
+        onOpenChange={setReadingFolder}
+      />
 
       <Tabs value={tab} onValueChange={(value) => isProductionTab(value) && setTab(value)}>
         <TabsList className="mb-6 h-auto max-w-full flex-wrap justify-start">

@@ -116,6 +116,19 @@ export const productionEn: Record<string, string> = {
     'No own event yet. “New event” creates a festival or concert you promote yourselves.',
   '{{acts}} Acts': '{{acts}} acts',
   '{{count}} offene Pflichten': '{{count}} open duties',
+  'Ordner nicht gelesen': 'Folder not read',
+  'Act nicht angelegt': 'Act not added',
+  'Die Dateien sind den Acts zugeordnet. „Einlesen“ zeigt je Act, was aus Vertrag, Rechnung, Daysheet und Abrechnung übernommen wird.':
+    'The files are sorted by act. “Einlesen” shows per act what is taken over from contract, invoice, day sheet and settlement.',
+  'Den Ordner des Events hierher ziehen: Verträge, Rechnungen, Day-/Infosheets und Abrechnungen aller Acts. Zugeordnet wird nach dem Bandnamen im Ordner, im Dateinamen oder im Text.':
+    'Drop the event’s folder here: contracts, invoices, day/info sheets and settlements of all acts. Files are sorted by the band name in the folder, the file name or the text.',
+  'Keine Datei nennt einen Act dieses Events.': 'No file names an act of this event.',
+  Einlesen: 'Read',
+  'Bands, die noch kein Act sind': 'Bands that are no act yet',
+  'Als Act anlegen': 'Add as act',
+  'Keinem Act zugeordnet': 'Not assigned to an act',
+  'Verträge, Rechnungen, Daysheets und Abrechnungen der Acts einlesen':
+    'Read contracts, invoices, day sheets and settlements of the acts',
   '({{count}} fällig)': '({{count}} due)',
   'Fällige Pflichten eigener Events': 'Due duties of own events',
   'Alle eigenen Events': 'All own events',

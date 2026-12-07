@@ -17,6 +17,9 @@ export const settlementEn: Record<string, string> = {
   'Managementbeteiligung als Entwurf erstellt': 'Management share created as draft',
   'Managementbeteiligung nicht erstellt': 'Management share not created',
   'Abrechnung des Veranstalters': "Promoter's statement",
+  'Abrechnung mit dem Act': 'Settlement with the act',
+  'Die Excel-Abrechnung mit dem Act (.xlsx) wird eingelesen.':
+    'The Excel settlement with the act (.xlsx) is read.',
   'Aus „{{sourceFileName}}“': 'From “{{sourceFileName}}”',
   'Excel einlesen…': 'Read Excel…',
   'Von Hand erfassen': 'Enter manually',

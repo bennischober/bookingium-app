@@ -364,13 +364,18 @@ export function EventHubPage() {
             />
           </TabSection>
           {ownEvent ? (
-            <TabSection title={t('Gage & Tickets')}>
-              <p className="text-sm text-muted-foreground">
-                {t(
-                  'Ihr veranstaltet selbst: Die Rechnung des Acts kommt zu euch, „Rechnung“ und „Gage bezahlt“ hakt ihr im Event unter „Acts & Advancing“ ab. Tickets meldet ihr dort einmal fürs ganze Event.'
-                )}
-              </p>
-            </TabSection>
+            <>
+              <TabSection title={t('Gage & Tickets')}>
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    'Ihr veranstaltet selbst: Die Rechnung des Acts kommt zu euch, „Rechnung“ und „Gage bezahlt“ hakt ihr im Event unter „Acts & Advancing“ ab. Tickets meldet ihr dort einmal fürs ganze Event.'
+                  )}
+                </p>
+              </TabSection>
+              <TabSection id="section-settlement" title={t('Abrechnung')}>
+                <SettlementTab eventId={event.id} ownEvent />
+              </TabSection>
+            </>
           ) : (
             <>
               <TabSection id="section-tickets" title={t('Tickets')}>
