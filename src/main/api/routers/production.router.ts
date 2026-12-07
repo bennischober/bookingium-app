@@ -15,6 +15,7 @@ import {
   SetPassIssuedInput,
   SetActCheckInput,
   SetTaskDoneInput,
+  SortFolderInput,
   UpdateProductionInput
 } from '../schemas/production.schema'
 
@@ -37,6 +38,16 @@ function write<T>(run: () => T, fallback: string): T {
 /** Own events (Eigenveranstaltung): festival or show we promote */
 export const productionRouter = t.router({
   list: t.procedure.query(() => service.list()),
+  sortFolder: t.procedure.input(SortFolderInput).mutation(async ({ input }) => {
+    try {
+      return await service.sortFolder(input.productionId, input.paths)
+    } catch (error) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: error instanceof Error && error.message ? error.message : 'Ordner nicht gelesen'
+      })
+    }
+  }),
 
   get: t.procedure.input(ById).query(({ input }) => {
     try {

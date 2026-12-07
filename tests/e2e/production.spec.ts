@@ -1,8 +1,9 @@
 // E2E: an own event (Eigenveranstaltung) created in the UI, acts placed in the timetable, a
 // promoter check ticked, a duty and a budget line added. Fictitious data only.
 import { test, expect } from '@playwright/test'
-import { mkdirSync } from 'fs'
-import { resolve } from 'path'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join, resolve } from 'path'
 import { launchApp, type AppHandle } from './helpers/launch'
 
 let h: AppHandle
@@ -170,13 +171,43 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
     .acts
   await page.evaluate((eventId) => (location.hash = `#/events/${eventId}`), acts[0].eventId)
   await expect(page.getByText(/Act eures eigenen Events/)).toBeVisible()
-  // Agency work is gone for an act we promote: no offer, no settlement of our own
+  // Agency work is gone for an act we promote: no offer; the settlement is ours with the act
   await expect(page.getByRole('button', { name: 'Angebot' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Vertrag', exact: true })).toBeVisible()
   await shot('act-hub')
   await page.getByRole('tab', { name: 'Geld' }).click()
   await expect(page.getByText('Gage & Tickets')).toBeVisible()
-  await expect(page.getByText('Abrechnung', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Abrechnung mit dem Act' })).toBeVisible()
   await page.getByRole('link', { name: 'Zu Summer Sound 2027' }).click()
   await expect(page.getByRole('heading', { name: 'Summer Sound 2027' })).toBeVisible()
+
+  // The event's folder: files sorted by act, each act read through its show folder import
+  const folder = mkdtempSync(join(tmpdir(), 'summer-sound-'))
+  try {
+    mkdirSync(join(folder, 'Die Beispiele'))
+    writeFileSync(
+      join(folder, 'Die Beispiele', 'Daysheet.txt'),
+      ['Daysheet', 'Get in: 14:00', 'Soundcheck: 16:00', 'Hotel: kein Hotel'].join('\n')
+    )
+    writeFileSync(join(folder, 'Genehmigung.txt'), 'Ordnungsamt')
+    await h.app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [path] })) as never
+    }, folder)
+    await page.getByRole('button', { name: 'Ordner einlesen' }).click()
+    await page.getByRole('button', { name: 'Ordner wählen…' }).click()
+    const sorted = page.getByRole('dialog')
+    await expect(sorted.getByText('Die Beispiele')).toBeVisible()
+    await expect(sorted.getByText('Genehmigung.txt')).toBeVisible()
+    await shot('folder')
+    await sorted.getByRole('button', { name: 'Einlesen' }).click()
+    await expect(
+      page.getByRole('dialog').getByRole('heading', { name: 'Show-Ordner einlesen' })
+    ).toBeVisible()
+    await expect(page.getByRole('dialog').getByText('Daysheet.txt').first()).toBeVisible()
+    // "Hotel: kein Hotel" is no hotel to create
+    await expect(page.getByRole('dialog').getByText('Hotel anlegen und zuordnen')).toHaveCount(0)
+    await shot('folder-act')
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 })

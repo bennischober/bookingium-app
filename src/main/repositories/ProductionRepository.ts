@@ -47,6 +47,11 @@ export class ProductionRepository {
       .all()
   }
 
+  /** Every stored band, for sorting a folder's files by act */
+  bands() {
+    return db.select({ id: schema.band.id, name: schema.band.name }).from(schema.band).all()
+  }
+
   get(id: number) {
     return db
       .select({ production: p, venueName: schema.venue.name })

@@ -41,6 +41,7 @@ export function ShowFolderDialog({
   eventId,
   documentId = null,
   closeWhenEmpty = false,
+  initialPaths = null,
   open,
   onOpenChange
 }: {
@@ -52,6 +53,8 @@ export function ShowFolderDialog({
   documentId?: number | null
   /** Opened by itself after an upload: a contract with nothing to take over closes again */
   closeWhenEmpty?: boolean
+  /** Files already chosen (an own event's folder, sorted by act): read as soon as it opens */
+  initialPaths?: string[] | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -90,7 +93,9 @@ export function ShowFolderDialog({
   const { mutate: analyzeNow } = analyze
   useEffect(() => {
     if (open && documentId !== null) analyzeNow({ eventId, paths: [], documentId })
-  }, [open, documentId, eventId, analyzeNow])
+    else if (open && initialPaths && initialPaths.length > 0)
+      analyzeNow({ eventId, paths: initialPaths })
+  }, [open, documentId, eventId, initialPaths, analyzeNow])
   const apply = trpcReact.showFolder.apply.useMutation({
     onSuccess: (result) => {
       void utils.invalidate()

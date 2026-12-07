@@ -27,9 +27,34 @@ import {
   type SaveTaskInput,
   type SaveTicketReportInput,
   type SetActCheckInput,
-  type UpdateProductionInput
+  type UpdateProductionInput,
+  type ProductionFolderDto
 } from '../api/schemas/production.schema'
 import { localIsoDate } from '../utils/localDate'
+import { basename, extname, relative } from 'path'
+import { readFile, stat } from 'fs/promises'
+import { expandPaths } from './ShowFolderService'
+import { fileText } from '../showfolder/fileText'
+import { bandOfFile, type FolderBand } from '../production/sortFolder'
+
+/** A festival folder: acts in subfolders, a few levels deep, many files */
+const FOLDER_DEPTH = 4
+const FOLDER_FILES = 400
+/** Only the start of a file is searched for a band's name */
+const OPENING_CHARS = 4000
+const TEXT_EXTENSIONS = new Set(['.pdf', '.eml', '.docx', '.txt', '.pages'])
+
+/** The opening text of a document, '' for anything else or unreadable */
+async function openingText(path: string): Promise<string> {
+  const extension = extname(path).toLowerCase()
+  if (!TEXT_EXTENSIONS.has(extension)) return ''
+  try {
+    if ((await stat(path)).size > 25 * 1024 * 1024) return ''
+    return (await fileText(extension, await readFile(path))).text.slice(0, OPENING_CHARS)
+  } catch {
+    return ''
+  }
+}
 
 /** A duty shows as due on the dashboard this many days before its date */
 export const DUE_DAYS = 7
@@ -238,6 +263,51 @@ export class ProductionService {
 
   deleteStage(id: number) {
     this.repository.deleteStage(id)
+  }
+
+  /**
+   * "Ordner einlesen" of an own event: the folder's files sorted by act (the band named in the
+   * path, the file name or the opening text), files of stored bands that are no act yet, and the
+   * rest. Each act's files then go through the show folder import of its page.
+   */
+  async sortFolder(productionId: number, paths: string[]): Promise<ProductionFolderDto> {
+    const acts = this.get(productionId).acts
+    const actBands = new Set(acts.map((act) => act.bandId))
+    const bands: FolderBand[] = [
+      ...acts.map((act) => ({ bandId: act.bandId, bandName: act.bandName, eventId: act.eventId })),
+      ...this.repository
+        .bands()
+        .filter((band) => !actBands.has(band.id))
+        .map((band) => ({ bandId: band.id, bandName: band.name, eventId: null }))
+    ]
+    const files = await expandPaths(paths, FOLDER_DEPTH, FOLDER_FILES)
+    const byBand = new Map<number, { band: FolderBand; paths: string[] }>()
+    const unmatched: string[] = []
+    for (const path of files) {
+      // the part below the dropped folder ("Acts/Die Beispiele/Vertrag.pdf") says the most
+      const root = paths.find((p) => path.startsWith(p) && path !== p)
+      const shown = root ? relative(root, path) : basename(path)
+      let band = bandOfFile({ path: shown }, bands)
+      if (!band) band = bandOfFile({ path: shown, text: await openingText(path) }, bands)
+      if (!band) {
+        unmatched.push(path)
+        continue
+      }
+      const entry = byBand.get(band.bandId) ?? { band, paths: [] }
+      entry.paths.push(path)
+      byBand.set(band.bandId, entry)
+    }
+    const entries = [...byBand.values()].map(({ band, paths }) => ({
+      bandId: band.bandId,
+      bandName: band.bandName,
+      eventId: band.eventId,
+      paths
+    }))
+    return {
+      acts: entries.filter((entry) => entry.eventId !== null),
+      newBands: entries.filter((entry) => entry.eventId === null),
+      unmatched: unmatched.map((path) => ({ path, name: basename(path) }))
+    }
   }
 
   addAct(input: AddActInput): number {
