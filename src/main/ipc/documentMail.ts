@@ -77,9 +77,96 @@ export function openComposeWindow(input: {
   })
 }
 
+/** How long a hidden print page may take to render */
+const PRINT_READY_MS = 20_000
+
 /** #136: the fixed text of Einstellungen › E-Mail › E-Mail-Vorlagen, edited or default */
 function mailTemplateText(kind: EmailTemplateKind, lang: 'de' | 'en'): EmailTemplate {
   return container.resolve(MailTemplateService).documentTemplate(kind, lang)
+}
+
+/**
+ * Mails the invoice's PDF, printed from `wc` (its print page), to the issuing company's DATEV
+ * Upload Mail address of the category
+ */
+async function handToDatev(
+  wc: Electron.WebContents,
+  invoiceId: number,
+  fileName: string,
+  category: DatevCategory
+) {
+  try {
+    // #262: DATEV is company-internal, closed in staff access
+    if (!container.resolve(AccessService).isAdmin()) {
+      return {
+        success: false,
+        error: 'Die DATEV-Übergabe ist im Mitarbeiterzugang gesperrt.'
+      }
+    }
+    if (!DatevCategory.safeParse(category).success) {
+      return { success: false, error: 'Unbekannte DATEV-Belegkategorie' }
+    }
+    const entity = await container.resolve(InvoiceService).getInvoicePrintData(invoiceId)
+    if (!entity) return { success: false, error: 'Rechnung nicht gefunden' }
+    const data = InvoiceMapper.toPrintDto(
+      entity,
+      entity.issuerSnapshot ?? null,
+      entity.recipientSnapshot ?? null
+    )
+    const refusal = datevRefusal(data.invoice)
+    if (refusal) return { success: false, error: refusal }
+    const datev = container.resolve(DatevService)
+    const to = await datev.uploadEmailOf(data.invoice.companyId, category)
+    if (!to) {
+      return {
+        success: false,
+        error: `Für ${data.invoice.companyName} ist keine DATEV-Adresse für „${DATEV_CATEGORY_LABELS[category]}“ hinterlegt.`,
+        setup: 'datev' as const
+      }
+    }
+    const sender = documentSender(container.resolve(SettingsService).get())
+    if ('error' in sender) return { success: false, ...sender }
+    const name = fileName.replace(/\.pdf$/i, '')
+    const { pdf, eInvoice } = await documentPdf(wc, name, invoiceId)
+    const sent = await sendDatevMail(
+      {
+        ledger: datev,
+        send: (mail, accountId) =>
+          mailClient.call('sendMail', [mail, null, accountId]) as Promise<{
+            messageId: string
+          }>
+      },
+      {
+        invoiceId,
+        category,
+        accountId: sender.account.id,
+        mail: datevMail({ data, to, fileName: `${name}.pdf`, pdf, sendKey: randomUUID() })
+      }
+    )
+    return { success: true, to, category, messageId: sent.messageId, eInvoice }
+  } catch (error) {
+    console.error('Error handing an invoice to DATEV:', error)
+    return failure(error)
+  }
+}
+
+/** Polls until the hidden print page has rendered; its file name, or an error after a while */
+async function printPageReady(wc: Electron.WebContents): Promise<string> {
+  const deadline = Date.now() + PRINT_READY_MS
+  while (Date.now() < deadline) {
+    const name = await wc
+      .executeJavaScript('document.body?.dataset.printFile ?? ""', true)
+      .catch(() => '')
+    if (typeof name === 'string' && name) return name
+    if (
+      await wc
+        .executeJavaScript('Boolean(document.body?.dataset.printMissing)', true)
+        .catch(() => false)
+    )
+      throw new Error('Rechnung nicht gefunden')
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  }
+  throw new Error('Die Rechnung ließ sich nicht für DATEV aufbereiten')
 }
 
 export function registerDocumentMailIpc(): void {
@@ -152,66 +239,42 @@ export function registerDocumentMailIpc(): void {
    */
   ipcMain.handle(
     'invoice:datev',
-    async (
+    (
       event,
       {
         invoiceId,
         fileName,
         category = 'outgoing'
       }: { invoiceId: number; fileName: string; category?: DatevCategory }
+    ) => handToDatev(event.sender, invoiceId, fileName, category)
+  )
+
+  /**
+   * "An DATEV übergeben" of the invoice list: the invoice's print page is rendered in a hidden
+   * window and handed over from there, the same PDF (and e-invoice) as from the print page
+   */
+  ipcMain.handle(
+    'invoice:datevInBackground',
+    async (
+      _event,
+      { invoiceId, category = 'outgoing' }: { invoiceId: number; category?: DatevCategory }
     ) => {
+      if (!Number.isInteger(invoiceId) || invoiceId <= 0)
+        return { success: false, error: 'Rechnung nicht gefunden' }
+      const window = createAppWindow(
+        { width: 1000, height: 1400 },
+        `/invoices/${invoiceId}/print`,
+        undefined,
+        true
+      )
       try {
-        // #262: DATEV is company-internal, closed in staff access
-        if (!container.resolve(AccessService).isAdmin()) {
-          return {
-            success: false,
-            error: 'Die DATEV-Übergabe ist im Mitarbeiterzugang gesperrt.'
-          }
-        }
-        if (!DatevCategory.safeParse(category).success) {
-          return { success: false, error: 'Unbekannte DATEV-Belegkategorie' }
-        }
-        const entity = await container.resolve(InvoiceService).getInvoicePrintData(invoiceId)
-        if (!entity) return { success: false, error: 'Rechnung nicht gefunden' }
-        const data = InvoiceMapper.toPrintDto(
-          entity,
-          entity.issuerSnapshot ?? null,
-          entity.recipientSnapshot ?? null
-        )
-        const refusal = datevRefusal(data.invoice)
-        if (refusal) return { success: false, error: refusal }
-        const datev = container.resolve(DatevService)
-        const to = await datev.uploadEmailOf(data.invoice.companyId, category)
-        if (!to) {
-          return {
-            success: false,
-            error: `Für ${data.invoice.companyName} ist keine DATEV-Adresse für „${DATEV_CATEGORY_LABELS[category]}“ hinterlegt.`,
-            setup: 'datev' as const
-          }
-        }
-        const sender = documentSender(container.resolve(SettingsService).get())
-        if ('error' in sender) return { success: false, ...sender }
-        const name = fileName.replace(/\.pdf$/i, '')
-        const { pdf, eInvoice } = await documentPdf(event.sender, name, invoiceId)
-        const sent = await sendDatevMail(
-          {
-            ledger: datev,
-            send: (mail, accountId) =>
-              mailClient.call('sendMail', [mail, null, accountId]) as Promise<{
-                messageId: string
-              }>
-          },
-          {
-            invoiceId,
-            category,
-            accountId: sender.account.id,
-            mail: datevMail({ data, to, fileName: `${name}.pdf`, pdf, sendKey: randomUUID() })
-          }
-        )
-        return { success: true, to, category, messageId: sent.messageId, eInvoice }
+        const fileName = await printPageReady(window.webContents)
+        return await handToDatev(window.webContents, invoiceId, fileName, category)
       } catch (error) {
-        console.error('Error handing an invoice to DATEV:', error)
+        console.error('Error handing an invoice to DATEV from the list:', error)
         return failure(error)
+      } finally {
+        window.destroy()
       }
     }
   )

@@ -62,7 +62,9 @@ export function getMainWindow(): BrowserWindow | null {
 export function createAppWindow(
   options: Electron.BrowserWindowConstructorOptions,
   hash?: string,
-  hideOnClose?: () => boolean
+  hideOnClose?: () => boolean,
+  /** Never shown: a page rendered only to print it (DATEV hand-over from the invoice list) */
+  hidden = false
 ): BrowserWindow {
   const window = new BrowserWindow({
     show: false,
@@ -74,16 +76,19 @@ export function createAppWindow(
       preload: join(__dirname, '../preload/index.js'),
       // The preload gets only Electron's renderer modules, not Node; electron-vite bundles its
       // dependencies (electron.vite.config.ts)
-      sandbox: true
+      sandbox: true,
+      // a hidden window would otherwise render slowly or not at all
+      ...(hidden ? { backgroundThrottling: false } : {})
     }
   })
 
   if (ipcHandler) ipcHandler.attachWindow(window)
   else ipcHandler = createIPCHandler({ router, windows: [window] })
 
-  window.on('ready-to-show', () => {
-    present(window)
-  })
+  if (!hidden)
+    window.on('ready-to-show', () => {
+      present(window)
+    })
 
   // F5/F15: the renderer's beforeunload holds the unload while it saves a draft, and
   // the same event fires for a RELOAD. The window's own 'close' event is the only

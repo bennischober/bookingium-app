@@ -126,3 +126,17 @@ test('"An DATEV übergeben" asks for the DATEV address first, then for a mail ac
   await toast.getByRole('button', { name: 'Einstellungen öffnen' }).click()
   await page.waitForURL(/settings\?tab=email/)
 })
+
+test('the invoice list hands an invoice to DATEV without opening its print page', async () => {
+  const { page } = h
+  await page.getByRole('link', { name: 'Rechnungen' }).first().click()
+  const row = page
+    .locator('tr')
+    .filter({ has: page.getByRole('cell', { name: '#1040', exact: true }) })
+  await row.getByRole('button', { name: 'An DATEV übergeben' }).click()
+  // The print page was rendered in a hidden window; the missing mail account stops the send
+  const toast = latestToast()
+  await expect(toast).toContainText('Übergabe an DATEV fehlgeschlagen', { timeout: 30_000 })
+  await expect(toast).toContainText('Zum Senden zuerst ein E-Mail-Konto hinzufügen.')
+  await expect(page).toHaveURL(/#\/invoices$/)
+})

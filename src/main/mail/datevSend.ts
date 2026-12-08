@@ -22,6 +22,7 @@ export function datevRefusal(invoice: InvoicePrintDto['invoice']): string | null
   if (invoice.status === 'draft' || invoice.invoiceNumber === null) {
     return 'Ein Entwurf geht nicht an DATEV – die Rechnung zuerst stellen'
   }
+  if (invoice.createdInDatev) return 'Die Rechnung wurde in DATEV erstellt und liegt dort schon'
   return null
 }
 

@@ -102,6 +102,24 @@ export interface DocumentAPI {
      */
     setup?: true | 'datev'
   }>
+  /** The same from the invoice list: the print page is rendered in a hidden window */
+  sendInvoiceToDatevInBackground: (
+    invoiceId: number,
+    category?: DatevCategory
+  ) => Promise<{
+    success: boolean
+    /** The DATEV address it went to */
+    to?: string
+    category?: DatevCategory
+    messageId?: string
+    eInvoice?: EInvoiceCheckDto
+    error?: string
+    /**
+     * Where the error is fixed: true for Einstellungen › E-Mail (no sending account), 'datev'
+     * for Einstellungen › Rechnungen (no DATEV address for the issuing company)
+     */
+    setup?: true | 'datev'
+  }>
   /**
    * #120: email a concert contract (by its deal memo id) or a management contract (by its
    * id) as the PDF of this window, from the "Vertrag" template
