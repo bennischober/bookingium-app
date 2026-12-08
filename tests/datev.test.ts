@@ -84,6 +84,12 @@ describe('the DATEV mail', () => {
     expect(datevRefusal(printData({ status: 'paid' }).invoice)).toBeNull()
     expect(datevRefusal(printData({ status: 'cancelled' }).invoice)).toBeNull()
   })
+
+  it('refuses an invoice created in DATEV: it is there already', () => {
+    expect(datevRefusal(printData({ status: 'issued', createdInDatev: true }).invoice)).toMatch(
+      /in DATEV erstellt/
+    )
+  })
 })
 
 describe('sendDatevMail', () => {

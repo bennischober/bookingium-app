@@ -41,6 +41,8 @@ export const invoiceEn: Record<string, string> = {
   'Erneut übergeben': 'Hand over again',
   'Übergabe an DATEV fehlgeschlagen': 'Handover to DATEV failed',
   'An DATEV übergeben': 'Hand over to DATEV',
+  'Ein Entwurf geht nicht an DATEV – die Rechnung zuerst stellen':
+    'A draft does not go to DATEV – issue the invoice first',
   'PDF an {{datevOnline}} übergeben': 'Hand PDF over to {{datevOnline}}',
   'Wird übergeben…': 'Handing over…',
   'Als „In DATEV erstellt“ markiert (Nr. {{invoiceNumber}})':

@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { Eye, Pencil, Printer, Trash2 } from 'lucide-react'
+import { Eye, Landmark, Pencil, Printer, Trash2 } from 'lucide-react'
 import { toast } from '@/lib/toast'
 import { trpcReact } from '@/lib/trpc'
 import { RowActionButton, RowActions } from '@/components/row-action-button'
@@ -9,6 +10,9 @@ import {
   type InvoiceListItemDto
 } from '../../../../main/api/schemas/invoice.schema'
 import { confirmAction } from '@/lib/confirm'
+import { useStaffAccess } from '@/hooks/useStaffAccess'
+import { datevTransferLabel } from './datevTransfer'
+import { DATEV_CATEGORY_LABELS } from '../../../../main/api/schemas/datev.schema'
 import { t } from '../../../../main/i18n/translate'
 
 /**
@@ -27,6 +31,54 @@ export function InvoiceRowActions({
   const navigate = useNavigate()
   const utils = trpcReact.useUtils()
   const locked = isInvoiceLocked(invoice.status)
+  const { locked: staffLocked } = useStaffAccess()
+  const [handingOver, setHandingOver] = useState(false)
+
+  // "An DATEV übergeben" without opening the print page: main renders it in a hidden window.
+  // Rechnungsausgang; other categories stay on the print page.
+  const handToDatev = async () => {
+    const latest = (await utils.datev.listForInvoice.fetch(invoice.id))[0]
+    if (
+      latest &&
+      !(await confirmAction({
+        title: t('Erneut an DATEV übergeben?'),
+        description: `${datevTransferLabel(latest)}. DATEV legt dann einen zweiten Beleg an.`,
+        confirmLabel: t('Erneut übergeben')
+      }))
+    )
+      return
+    setHandingOver(true)
+    try {
+      const result = await window.api.sendInvoiceToDatevInBackground(invoice.id)
+      if (!result.success) {
+        toast.error(t('Übergabe an DATEV fehlgeschlagen'), {
+          description: result.error,
+          ...(result.setup
+            ? {
+                action: {
+                  label: t('Einstellungen öffnen'),
+                  onClick: () =>
+                    void navigate({
+                      to: '/settings',
+                      search: { tab: result.setup === 'datev' ? 'invoices' : 'email' }
+                    })
+                }
+              }
+            : {})
+        })
+        return
+      }
+      const where = `${DATEV_CATEGORY_LABELS.outgoing} – ${result.to}`
+      if (result.eInvoice?.state === 'incomplete')
+        toast.warning(t('An DATEV übergeben'), {
+          description: `${where}. PDF ohne E-Rechnung – es fehlt: ${result.eInvoice.missing.join('; ')}`
+        })
+      else toast.success(t('An DATEV übergeben'), { description: where })
+    } finally {
+      void utils.datev.invalidate()
+      setHandingOver(false)
+    }
+  }
 
   const deleteMutation = trpcReact.invoice.delete.useMutation({
     onSuccess: () => {
@@ -60,6 +112,19 @@ export function InvoiceRowActions({
           })
         }
       />
+      {!staffLocked && (
+        <RowActionButton
+          icon={Landmark}
+          label={handingOver ? t('Wird übergeben…') : t('An DATEV übergeben')}
+          disabled={invoice.status === 'draft' || handingOver}
+          disabledReason={
+            invoice.status === 'draft'
+              ? t('Ein Entwurf geht nicht an DATEV – die Rechnung zuerst stellen')
+              : undefined
+          }
+          onClick={() => void handToDatev()}
+        />
+      )}
       <RowActionButton
         icon={Trash2}
         label={t('Entwurf löschen')}

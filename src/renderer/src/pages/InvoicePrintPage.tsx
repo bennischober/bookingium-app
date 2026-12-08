@@ -53,6 +53,19 @@ const FILE_NAME_WORDS: Record<
   }
 }
 
+/** "Rechnung_1040_Soundwave Records" in the document's language */
+function invoiceFileName(data: InvoicePrintDto, lang: DocumentLang): string {
+  const { invoice } = data
+  const words = FILE_NAME_WORDS[lang]
+  return buildFileName([
+    invoice.kind === 'cancellation' ? words.cancellation : words.invoice,
+    invoice.invoiceNumber ?? words.draft,
+    data.managementShare?.bandName || data.recipient?.legalName || invoice.recipientName,
+    data.managementShare ? `${words.share} ${invoice.periodLabel}` : null,
+    invoice.status === 'cancelled' ? words.cancelled : null
+  ])
+}
+
 /** Saves the bare XRechnung XML (upload portals of public-sector buyers) */
 async function saveXRechnung(invoiceId: number, fileName: string) {
   const result = await window.api.saveEInvoiceXml(invoiceId, `${fileName}.xml`)
@@ -118,6 +131,22 @@ export default function InvoicePrintPage() {
     }
   }, [logoPath])
 
+  // Rendered completely (data, settings, logo): the hidden window of the list's DATEV
+  // hand-over prints now, under this file name
+  const rendered = Boolean(data && settings.data && (!logoPath || logoUrl))
+  const missing = printQuery.isError || (!printQuery.isLoading && !data)
+  useEffect(() => {
+    const body = document.body.dataset
+    if (missing) body.printMissing = '1'
+    if (!rendered || !data) return
+    // after the paint, so the print sees the page as drawn
+    const timer = window.setTimeout(() => (body.printFile = invoiceFileName(data, lang)), 300)
+    return () => {
+      window.clearTimeout(timer)
+      delete body.printFile
+    }
+  }, [rendered, missing, data, lang])
+
   if (printQuery.isLoading) {
     return (
       <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -141,14 +170,7 @@ export default function InvoicePrintPage() {
   // "Rechnung_2026783_The New Roses_Managementbeteiligung 4. Quartal 2025"
   // English documents get an English file name ("Invoice_1040_Soundwave Records")
   const { invoice } = data
-  const words = FILE_NAME_WORDS[lang]
-  const fileName = buildFileName([
-    invoice.kind === 'cancellation' ? words.cancellation : words.invoice,
-    invoice.invoiceNumber ?? words.draft,
-    data.managementShare?.bandName || data.recipient?.legalName || invoice.recipientName,
-    data.managementShare ? `${words.share} ${invoice.periodLabel}` : null,
-    invoice.status === 'cancelled' ? words.cancelled : null
-  ])
+  const fileName = invoiceFileName(data, lang)
 
   return (
     <div className="min-h-screen bg-neutral-200 py-8 print:bg-white print:py-0">
