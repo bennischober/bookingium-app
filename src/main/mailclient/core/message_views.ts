@@ -381,7 +381,8 @@ export class MessageViews {
   }
 
   private parseAttachments(row: { attachments_json: string }): AttachmentMeta[] {
-    try { return JSON.parse(row.attachments_json); } catch { return []; }
+    // only a part the body shows by Content-ID is hidden: Apple Mail and forwards mark PDFs `inline` too
+    try { return (JSON.parse(row.attachments_json) as AttachmentMeta[]).map(a => ({ ...a, isInline: a.isInline && !!a.contentId })); } catch { return []; }
   }
 
   private toDetail(_e: AccountEntry, row: import('./store.js').MessageRow, loadedImages: RemoteImageRef[] | null): MessageDetail {
