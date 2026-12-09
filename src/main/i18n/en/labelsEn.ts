@@ -5,6 +5,7 @@ export const labelsEn: Record<string, string> = {
   Angeschrieben: 'Contacted',
   'Im Austausch': 'In discussion',
   'Radio/Medien': 'Radio/media',
+  'Corporate/Galas': 'Corporate/galas',
   Hauptadresse: 'Main address',
   LoPro: 'LoPro',
   Rechnungsausgang: 'Outgoing invoices',

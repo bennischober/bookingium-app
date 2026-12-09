@@ -172,7 +172,7 @@ export const company = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
     name: text('name').notNull(),
-    // 'company' or 'media' (radio stations and the like, a Verteiler source, #80)
+    // 'company', 'media' (radio stations and the like) or 'corporate' (gala clients): Verteiler sources (#80)
     kind: text('kind').default('company').notNull(),
     notes: text('notes'),
     bank_id: integer('bank_id').references(() => bank.id, { onDelete: 'set null' }),

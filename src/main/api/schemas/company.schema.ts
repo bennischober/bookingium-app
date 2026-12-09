@@ -31,14 +31,15 @@ export const CompanyBankInput = z.object({
 })
 export type CompanyBankInput = z.infer<typeof CompanyBankInput>
 
-// Radio stations and other media are companies of their own kind: the
-// Verteiler lists them as a source next to clubs and festivals (#80)
-export const CompanyKind = z.enum(['company', 'media'])
+// Radio stations and other media, and corporate/gala clients, are companies of
+// their own kind: the Verteiler lists them as a source next to clubs and festivals (#80)
+export const CompanyKind = z.enum(['company', 'media', 'corporate'])
 export type CompanyKind = z.infer<typeof CompanyKind>
 
 export const COMPANY_KIND_LABELS: Record<CompanyKind, string> = {
   company: TERMS.company.singular,
-  media: t('Radio/Medien')
+  media: t('Radio/Medien'),
+  corporate: t('Corporate/Galas')
 }
 
 /**

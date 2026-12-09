@@ -1,18 +1,20 @@
 import { z } from 'zod'
 import { t } from '../../i18n/translate'
 
-// Mailing lists (Verteiler): recipients are drawn from venues, festivals and
-// media (radio stations and the like), filtered by the source they belong to.
+// Mailing lists (Verteiler): recipients are drawn from venues, festivals,
+// media (radio stations and the like) and corporate/gala clients, filtered by
+// the source they belong to.
 // See ContactListService.
 
-// What a recipient is reached through: venue.kind values plus media companies
-export const ListKind = z.enum(['venue', 'festival', 'media'])
+// What a recipient is reached through: venue.kind values plus company.kind media/corporate
+export const ListKind = z.enum(['venue', 'festival', 'media', 'corporate'])
 export type ListKind = z.infer<typeof ListKind>
 
 export const LIST_KIND_LABELS: Record<ListKind, string> = {
   venue: t('Clubs'),
   festival: t('Festivals'),
-  media: t('Radio/Medien')
+  media: t('Radio/Medien'),
+  corporate: t('Corporate/Galas')
 }
 
 // Whose address it is, seen from the source. 'venue' is the source's own
