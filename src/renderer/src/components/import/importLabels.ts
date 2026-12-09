@@ -44,7 +44,7 @@ export function summaryEntities(
   kind: VenueKind,
   companyKind: CompanyKind
 ): Array<[Entity, string]> {
-  const companies = companyKind === 'media' ? COMPANY_KIND_LABELS.media : t('Firmen')
+  const companies = companyKind === 'company' ? t('Firmen') : COMPANY_KIND_LABELS[companyKind]
   switch (target) {
     case 'venues':
       return [

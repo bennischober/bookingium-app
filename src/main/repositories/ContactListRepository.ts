@@ -5,6 +5,9 @@ import { schema } from '../db/schema'
 import { notArchived } from './archiveFilter'
 import { genresByOwner, genresSql } from './genres'
 
+// Company kinds that are Verteiler sources of their own
+const SOURCE_COMPANY_KINDS = ['media', 'corporate']
+
 export interface SourcePerson {
   firstName: string
   lastName: string
@@ -31,7 +34,7 @@ export interface ListSource {
   // Venue id, or company id for media (kind tells which)
   id: number
   name: string
-  // 'venue' | 'festival' | 'media'
+  // 'venue' | 'festival' | 'media' | 'corporate'
   kind: string
   capacity: number | null
   /** #245: lower end of a capacity range, null for one number */
@@ -142,7 +145,7 @@ export class ContactListRepository {
       .innerJoin(schema.company, eq(schema.company_member.company_id, schema.company.id))
       .innerJoin(schema.person, eq(schema.company_member.person_id, schema.person.id))
       .leftJoin(schema.contact, eq(schema.person.contact_id, schema.contact.id))
-      .where(eq(schema.company.kind, 'media'))
+      .where(inArray(schema.company.kind, SOURCE_COMPANY_KINDS))
       .orderBy(schema.person.last_name, schema.person.first_name)
       .all()) {
       pushTo(mediaMembers, row.companyId, {
@@ -232,11 +235,11 @@ export class ContactListRepository {
     }))
 
     const mediaSources: ListSource[] = companyRows
-      .filter(({ company }) => company.kind === 'media')
+      .filter(({ company }) => SOURCE_COMPANY_KINDS.includes(company.kind))
       .map(({ company, address, contact }) => ({
         id: company.id,
         name: company.name,
-        kind: 'media',
+        kind: company.kind,
         capacity: null,
         genres: companyGenres.get(company.id) ?? '',
         city: address?.city ?? '',
@@ -321,10 +324,10 @@ export class ContactListRepository {
       .orderBy(schema.company.name)
       .all()) {
       pushTo(companiesOf, row.personId, row.name)
-      if (row.kind === 'media') {
+      if (SOURCE_COMPANY_KINDS.includes(row.kind)) {
         pushTo(sourcesOf, row.personId, {
           id: row.id,
-          kind: 'media',
+          kind: row.kind,
           name: row.name,
           role: row.role ?? ''
         })
@@ -393,10 +396,9 @@ export class ContactListRepository {
           email: contact?.email ?? '',
           ...place(address),
           capacity: null,
-          sources:
-            company.kind === 'media'
-              ? [{ id: company.id, kind: 'media', name: company.name, role: '' }]
-              : []
+          sources: SOURCE_COMPANY_KINDS.includes(company.kind)
+            ? [{ id: company.id, kind: company.kind, name: company.name, role: '' }]
+            : []
         })
       )
 

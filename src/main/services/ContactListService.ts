@@ -52,6 +52,10 @@ function genreTags(source: ListSource): Set<string> {
 
 const sourceKind = (source: ListSource): ListKind => ListKind.catch('venue').parse(source.kind)
 
+// Media and corporate clients are companies: no capacity, Veranstalter or bookings
+const isCompanySource = (source: ListSource): boolean =>
+  sourceKind(source) === 'media' || sourceKind(source) === 'corporate'
+
 export function sourceMatches(source: ListSource, filters: ContactListFilters): boolean {
   const kind = sourceKind(source)
   if (filters.kinds.length > 0 && !filters.kinds.includes(kind)) return false
@@ -90,9 +94,9 @@ export function sourceMatches(source: ListSource, filters: ContactListFilters): 
     if (!filters.genres.some((genre) => tags.has(lower(genre)))) return false
   }
   if (filters.booked !== 'all') {
-    // Media are never booked, so "nie gebucht" would list every station: the
-    // filter is about venues
-    if (kind === 'media') return false
+    // Companies are never booked, so "nie gebucht" would list every station:
+    // the filter is about venues
+    if (isCompanySource(source)) return false
     const booked = source.bookings.some(
       (booking) => filters.bandId === null || booking.bandId === filters.bandId
     )
@@ -113,8 +117,8 @@ interface Candidate {
 
 function candidates(source: ListSource, types: RecipientType[]): Candidate[] {
   const wanted = (type: RecipientType) => types.length === 0 || types.includes(type)
-  // A station is a company: its name goes into "Firma" for its people too
-  const company = sourceKind(source) === 'media' ? source.name : ''
+  // A station or client is a company: its name goes into "Firma" for its people too
+  const company = isCompanySource(source) ? source.name : ''
   const list: Candidate[] = []
   if (wanted('venue')) {
     list.push({

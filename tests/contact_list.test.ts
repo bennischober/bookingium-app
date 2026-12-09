@@ -489,3 +489,45 @@ describe('media and LoPros', () => {
     expect((await companies.getCompanyById(stationId))?.genres).toBe('Indie')
   })
 })
+
+describe('corporate clients', () => {
+  let clientId: number
+
+  beforeAll(async () => {
+    clientId = (
+      await container.resolve(CompanyService).createCompany(
+        CreateCompanyInput.parse({
+          name: 'Muster Event AG',
+          kind: 'corporate',
+          isDefaultForInvoicing: false,
+          contact: { email: 'events@muster-event.example.test' }
+        })
+      )
+    ).id
+    db.insert(schema.company_member)
+      .values({
+        company_id: clientId,
+        person_id: await person('Gala', 'Planer', 'gala@muster-event.example.test'),
+        role: 'Eventplanung'
+      })
+      .run()
+  })
+
+  it('lists a corporate client and its people as a source of their own', () => {
+    expect(emails({ kinds: ['corporate'] })).toEqual([
+      'events@muster-event.example.test',
+      'gala@muster-event.example.test'
+    ])
+    expect(emails({ kinds: ['media'] })).not.toContain('events@muster-event.example.test')
+    const { recipients } = container.resolve(ContactListService).build(filters())
+    expect(recipients.find((row) => row.email === 'gala@muster-event.example.test')).toMatchObject({
+      company: 'Muster Event AG',
+      types: ['member'],
+      sources: [{ id: clientId, kind: 'corporate', name: 'Muster Event AG', role: 'Eventplanung' }]
+    })
+  })
+
+  it('leaves corporate clients out of booking filters', () => {
+    expect(emails({ booked: 'never' })).not.toContain('events@muster-event.example.test')
+  })
+})
