@@ -820,6 +820,8 @@ export const trip = sqliteTable(
     traveller_name: text('traveller_name').default('').notNull(),
     purpose: text('purpose').default('').notNull(),
     destination: text('destination').default('').notNull(),
+    // Where the trip started ("Reiseweg von"), printed with the destination
+    origin: text('origin').default('').notNull(),
     country_code: text('country_code', { length: 2 }).default('DE').notNull(),
     // Local date and time, "YYYY-MM-DDTHH:MM"
     start_at: text('start_at').notNull(),
@@ -833,6 +835,12 @@ export const trip = sqliteTable(
     vehicle: text('vehicle').default('car').notNull(),
     // Provided meals by ISO date: {"2026-11-04": {"breakfast": true, ...}}
     meals: text('meals').default('{}').notNull(),
+    // Days in another country than the trip's: {"2026-11-04": {"countryCode": "DE", ...cents}}
+    day_rates: text('day_rates').default('{}').notNull(),
+    // Euros per unit of a receipt currency: {"CHF": 1.07}
+    exchange_rates: text('exchange_rates').default('{}').notNull(),
+    // Advance paid before the trip (Vorschuss), deducted from the payout
+    advance_cents: integer('advance_cents').default(0).notNull(),
     // The DATEV category the report goes to
     category: text('category').default('other').notNull(),
     notes: text('notes').default('').notNull(),

@@ -38,6 +38,22 @@ export class TripRepository {
       .run()
   }
 
+  /** A person's address as printed lines ("Musterweg 1", "12345 Musterstadt"); [] without one */
+  travellerAddress(personId: number): string[] {
+    const address = db
+      .select({ address: schema.address })
+      .from(schema.person)
+      .innerJoin(schema.address, eq(schema.address.id, schema.person.address_id))
+      .where(eq(schema.person.id, personId))
+      .get()?.address
+    if (!address) return []
+    return [
+      [address.street, address.street_number].filter(Boolean).join(' '),
+      [address.zip_code, address.city].filter(Boolean).join(' '),
+      address.country_code && address.country_code !== 'DE' ? address.country : ''
+    ].filter(Boolean)
+  }
+
   /** The receipts go back to the list on their own (trip_id set null); a report stays a receipt */
   delete(id: number): void {
     db.transaction((tx) => {

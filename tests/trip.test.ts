@@ -14,6 +14,9 @@ import { DatevService } from '../src/main/services/DatevService'
 import { setStorageBasePath } from '../src/main/utils/fileStorage'
 import type { ReceiptFields } from '../src/main/api/schemas/receipt.schema'
 import type { TripFields } from '../src/main/api/schemas/trip.schema'
+import { pdfText } from '../src/main/einvoice/pdfText'
+import { db } from '../src/main/db'
+import { schema } from '../src/main/db/schema'
 import { setupTestDb } from './helpers/setup'
 
 setupTestDb()
@@ -64,6 +67,10 @@ const tripFields = (overrides: Partial<TripFields> = {}): TripFields => ({
   kilometres: 250,
   vehicle: 'car',
   meals: { '2026-11-04': { breakfast: true, lunch: false, dinner: false } },
+  origin: '',
+  dayRates: {},
+  exchangeRates: {},
+  advanceCents: 0,
   category: 'other',
   notes: '',
   ...overrides
@@ -179,5 +186,73 @@ describe('trips', () => {
     trips.delete(trip.id)
     expect(receipts.getById(ofTrip)!.receipt.trip_id).toBeNull()
     expect(receipts.getById(reportId)!.receipt).toMatchObject({ trip_id: null, trip_report: false })
+  })
+
+  it('prints route, address, advance and signatures; days at home and receipts in CHF', async () => {
+    const address = db
+      .insert(schema.address)
+      .values({ street: 'Musterweg', street_number: '7', zip_code: '12345', city: 'Musterdorf' })
+      .returning()
+      .get()
+    const personId = db
+      .insert(schema.person)
+      .values({ first_name: 'Erika', last_name: 'Beispiel', address_id: address.id })
+      .returning()
+      .get().id
+    const trip = trips.create(
+      tripFields({
+        personId,
+        origin: 'Musterdorf',
+        destination: 'Zürich',
+        countryCode: 'CH',
+        ratePartialCents: 4300,
+        rateFullCents: 6400,
+        // The first day ends in Germany: domestic rates
+        dayRates: { '2026-11-03': { countryCode: 'DE', partialCents: 1400, fullCents: 2800 } },
+        exchangeRates: { CHF: 1.05 },
+        advanceCents: 5000
+      })
+    )
+    const parking = await receipts.create(
+      receipt({ supplierName: 'Parkhaus', amountCents: 10000, currency: 'CHF' }),
+      await twoPagePdf(),
+      null
+    )
+    const app = await receipts.create(
+      receipt({ supplierName: 'App', amountCents: 2000, currency: 'USD' }),
+      await twoPagePdf(),
+      null
+    )
+    trips.assignReceipt(parking, trip.id)
+    trips.assignReceipt(app, trip.id)
+    // 14 (DE) + (64 - 12,80) + 43 = 108,20 €; 75 € km; 100 CHF × 1,05 = 105 €; USD not added
+    expect(trips.get(trip.id)).toMatchObject({
+      allowancesCents: 10820,
+      receiptsCents: 10500,
+      totalCents: 28820,
+      payoutCents: 23820,
+      unconvertedCurrencies: ['USD']
+    })
+
+    const report = receipts.getById(await trips.buildReport(trip.id))!.receipt
+    const text = (await pdfText(readFileSync(join(storage, report.file_path)), 1)).replace(
+      /\s+/g,
+      ' '
+    )
+    for (const expected of [
+      'Musterweg 7',
+      '12345 Musterdorf',
+      'Musterdorf – Zürich, CH',
+      'Anreisetag (DE)',
+      'Abreisetag (CH)',
+      '100,00 CHF × 1,05',
+      '(ohne Kurs)',
+      'Vorschuss',
+      'Auszuzahlen 238,20 €',
+      'Unterschrift reisende Person',
+      'Sachlich und rechnerisch richtig'
+    ]) {
+      expect(text).toContain(expected)
+    }
   })
 })

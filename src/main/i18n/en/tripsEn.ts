@@ -1,6 +1,25 @@
 // #254: English UI texts of trips, keyed by the German source string (see ../translate.ts)
 
 export const tripsEn: Record<string, string> = {
+  '{{date}}: bitte Ländercode und beide Pauschalen angeben':
+    '{{date}}: please enter the country code and both allowances',
+  'Bitte den Vorschuss als Betrag angeben': 'Please enter the advance as an amount',
+  'Reiseweg von': 'Travelling from',
+  'z. B. München': 'e.g. Munich',
+  'Vorschuss (€)': 'Advance (€)',
+  Satz: 'Rate',
+  'Pauschale am {{date}}': 'Allowance on {{date}}',
+  'Wie Reise ({{value}})': 'As trip ({{value}})',
+  'Inland (DE)': 'Domestic (DE)',
+  'Anderes Land…': 'Other country…',
+  'Land, z. B. CH': 'Country, e.g. CH',
+  'Land am {{date}}': 'Country on {{date}}',
+  'An-/Abreise, über 8 Std.': 'Arrival/departure, over 8 h',
+  'Kurs für Belege in Fremdwährung:': 'Rate for receipts in foreign currency:',
+  'Ohne Kurs nicht mitgerechnet: {{value}}': 'Not added without a rate: {{value}}',
+  './. Vorschuss': 'less advance',
+  Auszuzahlen: 'To pay out',
+  Zurückzuzahlen: 'To pay back',
   'Reise gespeichert': 'Trip saved',
   'Reise konnte nicht gespeichert werden': 'Trip could not be saved',
   'Beleg konnte nicht zugeordnet werden': 'Receipt could not be assigned',
