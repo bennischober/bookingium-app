@@ -5,6 +5,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import { fromCents } from '../einvoice/amounts'
 import { TRIP_DAY_LABELS, type TripAllowances, type Vehicle } from './allowances'
+import { euroCentsOf, receiptsTotalCents } from './currency'
 
 export interface TripReportReceipt {
   date: string | null
@@ -18,7 +19,10 @@ export interface TripReportReceipt {
 export interface TripReportInput {
   companyName: string
   travellerName: string
+  /** The traveller's address lines ("Musterweg 1", "12345 Musterstadt"); empty when unknown */
+  travellerAddress: string[]
   purpose: string
+  origin: string
   destination: string
   countryCode: string
   startAt: string
@@ -27,6 +31,9 @@ export interface TripReportInput {
   vehicle: Vehicle
   allowances: TripAllowances
   receipts: TripReportReceipt[]
+  /** Euros per unit of a receipt currency */
+  exchangeRates: Record<string, number>
+  advanceCents: number
   notes: string
 }
 
@@ -62,14 +69,8 @@ function printable(font: PDFFont, text: string): string {
     .join('')
 }
 
-/** The sum of the receipts in euros; receipts in other currencies are listed, not added */
-export function receiptsTotalCents(receipts: TripReportReceipt[]): number {
-  return receipts.reduce(
-    (sum, receipt) =>
-      receipt.currency === 'EUR' && receipt.amountCents !== null ? sum + receipt.amountCents : sum,
-    0
-  )
-}
+const rateText = (rate: number): string =>
+  rate.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
 export async function buildTripReport(input: TripReportInput): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
@@ -116,21 +117,23 @@ export async function buildTripReport(input: TripReportInput): Promise<Uint8Arra
     text(input.companyName, MARGIN, { size: 10 })
     y -= 24
   }
+  const target = [input.destination, input.countryCode !== 'DE' ? input.countryCode : '']
+    .filter(Boolean)
+    .join(', ')
   const facts: Array<[string, string]> = [
     ['Reisende Person', input.travellerName],
+    ...input.travellerAddress.map((part, i): [string, string] => [
+      i === 0 ? 'Anschrift' : '',
+      part
+    ]),
     ['Anlass', input.purpose],
-    [
-      'Reiseziel',
-      [input.destination, input.countryCode !== 'DE' ? input.countryCode : '']
-        .filter(Boolean)
-        .join(', ')
-    ],
+    input.origin ? ['Reiseweg', `${input.origin} – ${target || '?'}`] : ['Reiseziel', target],
     ['Beginn', dateTime(input.startAt)],
     ['Ende', dateTime(input.endAt)],
     ['Dauer', `${input.allowances.totalHours.toLocaleString('de-DE')} Stunden`]
   ]
   for (const [label, value] of facts) {
-    text(label, MARGIN, { bold: true })
+    if (label) text(label, MARGIN, { bold: true })
     text(value || '–', MARGIN + 120)
     y -= 15
   }
@@ -138,6 +141,9 @@ export async function buildTripReport(input: TripReportInput): Promise<Uint8Arra
   y -= 12
   text('Verpflegungsmehraufwand', MARGIN, { size: 12, bold: true })
   y -= 18
+  // A trip with days in different countries says which country's rates each day took
+  const countries = new Set(input.allowances.days.map((day) => day.countryCode))
+  const perCountry = countries.size > 1
   const columns = {
     day: MARGIN,
     kind: MARGIN + 80,
@@ -158,7 +164,7 @@ export async function buildTripReport(input: TripReportInput): Promise<Uint8Arra
   for (const day of input.allowances.days) {
     newPageIfNeeded(15)
     text(germanDate(day.date), columns.day)
-    text(TRIP_DAY_LABELS[day.kind], columns.kind)
+    text(TRIP_DAY_LABELS[day.kind] + (perCountry ? ` (${day.countryCode})` : ''), columns.kind)
     right(day.hours.toLocaleString('de-DE', { maximumFractionDigits: 2 }), columns.hours + 40)
     right(euro(day.allowanceCents), columns.allowance)
     right(day.deductionCents ? `− ${euro(day.deductionCents)}` : '–', columns.deduction)
@@ -194,22 +200,42 @@ export async function buildTripReport(input: TripReportInput): Promise<Uint8Arra
   for (const receipt of input.receipts) {
     newPageIfNeeded(15)
     text(receipt.date ? germanDate(receipt.date) : '–', MARGIN)
-    text(receipt.label + (receipt.pdf ? '' : ' (E-Rechnung, separat)'), MARGIN + 80)
-    right(receipt.amountCents === null ? '–' : money(receipt.amountCents, receipt.currency), RIGHT)
+    text(receipt.label.slice(0, 50) + (receipt.pdf ? '' : ' (E-Rechnung, separat)'), MARGIN + 80)
+    const euros = euroCentsOf(receipt, input.exchangeRates)
+    if (receipt.amountCents !== null && receipt.currency !== 'EUR') {
+      // "12,00 CHF × 1,07" left of the euro amount; without a rate it is not added
+      text(
+        `${money(receipt.amountCents, receipt.currency)}${
+          euros === null ? ' (ohne Kurs)' : ` × ${rateText(input.exchangeRates[receipt.currency])}`
+        }`,
+        340,
+        { size: 8 }
+      )
+    }
+    right(euros === null ? '–' : euro(euros), RIGHT)
     y -= 14
   }
-  const receiptsCents = receiptsTotalCents(input.receipts)
+  const receiptsCents = receiptsTotalCents(input.receipts, input.exchangeRates)
   line()
   y -= 10
   text('Summe Belege (EUR)', MARGIN, { bold: true })
   right(euro(receiptsCents), RIGHT, { bold: true })
   y -= 26
 
-  newPageIfNeeded(60)
+  newPageIfNeeded(90)
   const total = input.allowances.allowancesCents + input.allowances.mileageCents + receiptsCents
   text('Erstattungsbetrag', MARGIN, { size: 12, bold: true })
   right(euro(total), RIGHT, { bold: true })
   y -= 16
+  if (input.advanceCents > 0) {
+    text('./. Vorschuss', MARGIN)
+    right(`− ${euro(input.advanceCents)}`, RIGHT)
+    y -= 16
+    const payout = total - input.advanceCents
+    text(payout >= 0 ? 'Auszuzahlen' : 'Zurückzuzahlen', MARGIN, { size: 12, bold: true })
+    right(euro(Math.abs(payout)), RIGHT, { bold: true })
+    y -= 16
+  }
   text(
     'Verpflegungsmehraufwand und Kilometerpauschale nach § 9 Abs. 4a EStG / § 3 Nr. 16 EStG.',
     MARGIN,
@@ -226,6 +252,21 @@ export async function buildTripReport(input: TripReportInput): Promise<Uint8Arra
       y -= 13
     }
   }
+
+  // Signatures: the traveller's, and whoever checks and approves the payout
+  y -= 40
+  newPageIfNeeded(60)
+  const signature = (label: string, x: number) => {
+    page.drawLine({
+      start: { x, y: y + 12 },
+      end: { x: x + 220, y: y + 12 },
+      thickness: 0.5,
+      color: rgb(0.4, 0.4, 0.4)
+    })
+    page.drawText(printable(font, label), { x, y, size: 8, font, color: rgb(0.3, 0.3, 0.3) })
+  }
+  signature('Ort, Datum, Unterschrift reisende Person', MARGIN)
+  signature('Sachlich und rechnerisch richtig, angewiesen', RIGHT - 220)
 
   // The receipts' own pages after the summary
   for (const receipt of input.receipts) {

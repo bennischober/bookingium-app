@@ -6,7 +6,8 @@ import { t } from '../i18n/translate'
 // Rates as of 2026 (unchanged since 2020): in Germany 14 € for an absence of more than 8 hours
 // and for the arrival and departure day of a trip with an overnight stay, 28 € for a full day
 // away. Abroad the BMF publishes rates per country each year; a trip abroad takes its two
-// rates as entered. A meal provided by the employer or a business partner is deducted: 20 % of
+// rates as entered; days in another country than the trip's take that country's rates (the
+// country reached last before midnight, as the BMF letter says). A meal provided by the employer or a business partner is deducted: 20 % of
 // the full-day rate for breakfast, 40 % each for lunch and dinner, never below zero. Own car:
 // 0,30 € per km driven, other motor vehicles 0,20 €.
 
@@ -22,6 +23,13 @@ export interface TripMeals {
   dinner: boolean
 }
 
+/** The rates of a day in another country than the trip's */
+export interface TripDayRate {
+  countryCode: string
+  partialCents: number
+  fullCents: number
+}
+
 export interface TripInput {
   /** Local date and time, "YYYY-MM-DDTHH:MM" */
   startAt: string
@@ -29,6 +37,10 @@ export interface TripInput {
   /** false: a trip over midnight without an overnight stay (one allowance at most) */
   overnight: boolean
   rates: { partialCents: number; fullCents: number }
+  /** The trip's country, printed per day when days differ */
+  countryCode?: string
+  /** Days in another country, by ISO date; their rates replace the trip's on that day */
+  dayRates?: Record<string, TripDayRate>
   /** Provided meals by ISO date; days without an entry had none */
   meals: Record<string, TripMeals>
   /** Kilometres driven with an own vehicle */
@@ -39,6 +51,8 @@ export interface TripInput {
 export interface TripDay {
   date: string
   kind: TripDayKind
+  /** The country whose rates apply on this day */
+  countryCode: string
   /** Hours away on this day, rounded to minutes */
   hours: number
   allowanceCents: number
@@ -116,9 +130,12 @@ export function tripAllowances(input: TripInput): TripAllowances {
   if (days.length === 0)
     return { days: [], totalHours: 0, allowancesCents: 0, mileageCents: mileage }
   const totalHours = days.reduce((sum, day) => sum + day.hours, 0)
-  const { partialCents, fullCents } = input.rates
+  // A day abroad on a domestic trip, or at home on a trip abroad, takes its own rates
+  const ratesOf = (date: string): TripDayRate =>
+    input.dayRates?.[date] ?? { countryCode: input.countryCode ?? 'DE', ...input.rates }
 
   const allowanceFor = (index: number): { kind: TripDayKind; cents: number } => {
+    const { partialCents, fullCents } = ratesOf(days[index].date)
     if (days.length === 1) {
       return { kind: 'single', cents: days[0].hours > 8 ? partialCents : 0 }
     }
@@ -137,10 +154,12 @@ export function tripAllowances(input: TripInput): TripAllowances {
 
   const result = days.map((day, index): TripDay => {
     const { kind, cents } = allowanceFor(index)
-    const deduction = Math.min(cents, deductionOf(input.meals[day.date], fullCents))
+    const rates = ratesOf(day.date)
+    const deduction = Math.min(cents, deductionOf(input.meals[day.date], rates.fullCents))
     return {
       date: day.date,
       kind,
+      countryCode: rates.countryCode,
       hours: day.hours,
       allowanceCents: cents,
       deductionCents: deduction,

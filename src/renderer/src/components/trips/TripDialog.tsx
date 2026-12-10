@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { ExternalLink, FileText, Landmark, Plus, Trash2 } from 'lucide-react'
 import { trpcReact } from '@/lib/trpc'
 import { toast } from '@/lib/toast'
@@ -32,8 +32,10 @@ import {
   DOMESTIC_RATES,
   TRIP_DAY_LABELS,
   tripAllowances,
-  tripTimesError
+  tripTimesError,
+  type TripDayRate
 } from '../../../../main/travel/allowances'
+import { receiptsTotalCents, unconvertedCurrencies } from '../../../../main/travel/currency'
 import {
   RECEIPT_CATEGORIES,
   RECEIPT_CATEGORY_LABELS,
@@ -64,6 +66,7 @@ const emptyTrip = (): TripFields => {
     travellerName: '',
     purpose: '',
     destination: '',
+    origin: '',
     countryCode: 'DE',
     startAt: `${today}T08:00`,
     endAt: `${today}T18:00`,
@@ -73,9 +76,51 @@ const emptyTrip = (): TripFields => {
     kilometres: 0,
     vehicle: 'car',
     meals: {},
+    dayRates: {},
+    exchangeRates: {},
+    advanceCents: 0,
     category: 'other',
     notes: ''
   }
+}
+
+/** A day's rates as typed: another country with its two allowances */
+type DayRateText = { countryCode: string; partial: string; full: string }
+
+const rateTextOf = (rate: TripDayRate): DayRateText => ({
+  countryCode: rate.countryCode,
+  partial: amountText(rate.partialCents),
+  full: amountText(rate.fullCents)
+})
+
+/** The typed day rates as cents; invalid names the first day with a value missing */
+function parseDayRates(texts: Record<string, DayRateText>): {
+  rates: Record<string, TripDayRate>
+  invalid: string | null
+} {
+  const rates: Record<string, TripDayRate> = {}
+  let invalid: string | null = null
+  for (const [date, text] of Object.entries(texts)) {
+    const partial = parseAmount(text.partial)
+    const full = parseAmount(text.full)
+    const countryCode = text.countryCode.trim().toUpperCase()
+    if (partial === null || full === null || !/^[A-Z]{2}$/.test(countryCode)) {
+      invalid ??= date
+      continue
+    }
+    rates[date] = { countryCode, partialCents: toCents(partial), fullCents: toCents(full) }
+  }
+  return { rates, invalid }
+}
+
+/** Typed exchange rates ("1,0712") as numbers; unreadable or empty ones are left out */
+function parseExchangeRates(texts: Record<string, string>): Record<string, number> {
+  const rates: Record<string, number> = {}
+  for (const [currency, text] of Object.entries(texts)) {
+    const rate = parseAmount(text)
+    if (rate !== null && rate > 0) rates[currency] = rate
+  }
+  return rates
 }
 
 const fieldsOfTrip = (trip: TripDto): TripFields => ({
@@ -84,6 +129,7 @@ const fieldsOfTrip = (trip: TripDto): TripFields => ({
   travellerName: trip.travellerName,
   purpose: trip.purpose,
   destination: trip.destination,
+  origin: trip.origin,
   countryCode: trip.countryCode,
   startAt: trip.startAt,
   endAt: trip.endAt,
@@ -93,6 +139,9 @@ const fieldsOfTrip = (trip: TripDto): TripFields => ({
   kilometres: trip.kilometres,
   vehicle: trip.vehicle,
   meals: trip.meals,
+  dayRates: trip.dayRates,
+  exchangeRates: trip.exchangeRates,
+  advanceCents: trip.advanceCents,
   category: trip.category,
   notes: trip.notes
 })
@@ -124,6 +173,10 @@ export function TripDialog({
   })
   const [fields, setFields] = useState<TripFields | null>(tripId === null ? emptyTrip() : null)
   const [abroad, setAbroad] = useState({ partial: '', full: '' })
+  // Typed values, parsed on save: days in another country, exchange rates, the advance
+  const [dayRateTexts, setDayRateTexts] = useState<Record<string, DayRateText>>({})
+  const [rateTexts, setRateTexts] = useState<Record<string, string>>({})
+  const [advance, setAdvance] = useState('')
   const [dirty, setDirty] = useState(tripId === null)
   const [queue, setQueue] = useState<ReceiptSource[]>([])
   // Receipts dropped onto the section go the same way as "Neue Belege…" (after saving only)
@@ -140,6 +193,20 @@ export function TripDialog({
       partial: trip.ratePartialCents === null ? '' : amountText(trip.ratePartialCents),
       full: trip.rateFullCents === null ? '' : amountText(trip.rateFullCents)
     })
+    setDayRateTexts(
+      Object.fromEntries(
+        Object.entries(trip.dayRates).map(([date, rate]) => [date, rateTextOf(rate)])
+      )
+    )
+    setRateTexts(
+      Object.fromEntries(
+        Object.entries(trip.exchangeRates).map(([currency, rate]) => [
+          currency,
+          rate.toLocaleString('de-DE', { maximumFractionDigits: 6 })
+        ])
+      )
+    )
+    setAdvance(trip.advanceCents ? amountText(trip.advanceCents) : '')
   }
 
   const set = (patch: Partial<TripFields>) => {
@@ -194,21 +261,61 @@ export function TripDialog({
   })
 
   const timesError = fields ? tripTimesError(fields.startAt, fields.endAt) : null
+  // Live, as typed: the trip's rates abroad and the days with their own rates
+  const liveRates = useMemo(() => {
+    const partial = parseAmount(abroad.partial)
+    const full = parseAmount(abroad.full)
+    return fields?.countryCode !== 'DE' && partial !== null && full !== null
+      ? { partialCents: toCents(partial), fullCents: toCents(full) }
+      : DOMESTIC_RATES
+  }, [abroad, fields?.countryCode])
+  const liveDayRates = useMemo(() => parseDayRates(dayRateTexts).rates, [dayRateTexts])
   const allowances = useMemo(() => {
     if (!fields || timesError) return null
     return tripAllowances({
       startAt: fields.startAt,
       endAt: fields.endAt,
       overnight: fields.overnight,
-      rates:
-        fields.ratePartialCents !== null && fields.rateFullCents !== null
-          ? { partialCents: fields.ratePartialCents, fullCents: fields.rateFullCents }
-          : DOMESTIC_RATES,
+      rates: liveRates,
+      countryCode: fields.countryCode,
+      dayRates: liveDayRates,
       meals: fields.meals,
       kilometres: fields.kilometres,
       vehicle: fields.vehicle
     })
-  }, [fields, timesError])
+  }, [fields, timesError, liveRates, liveDayRates])
+  const exchangeRates = useMemo(() => parseExchangeRates(rateTexts), [rateTexts])
+  const tripReceipts = trip?.receipts ?? []
+  const receiptsCents = receiptsTotalCents(tripReceipts, exchangeRates)
+  const foreignCurrencies = [
+    ...new Set(tripReceipts.map((r) => r.currency).filter((currency) => currency !== 'EUR'))
+  ].sort()
+  const missingRates = unconvertedCurrencies(tripReceipts, exchangeRates)
+  const advanceCents = toCents(parseAmount(advance) ?? 0)
+  const totalCents =
+    (allowances?.allowancesCents ?? 0) + (allowances?.mileageCents ?? 0) + receiptsCents
+
+  /** A day's rates: the trip's, at home (Inland) or in another country */
+  const setDayChoice = (date: string, choice: 'trip' | 'DE' | 'other') => {
+    setDayRateTexts((current) => {
+      const next = { ...current }
+      if (choice === 'trip') delete next[date]
+      else if (choice === 'DE') next[date] = rateTextOf({ countryCode: 'DE', ...DOMESTIC_RATES })
+      else next[date] = { countryCode: '', partial: '', full: '' }
+      return next
+    })
+    setDirty(true)
+  }
+  const dayChoiceOf = (date: string): 'trip' | 'DE' | 'other' => {
+    const text = dayRateTexts[date]
+    if (!text) return 'trip'
+    const domestic = rateTextOf({ countryCode: 'DE', ...DOMESTIC_RATES })
+    return text.countryCode === 'DE' &&
+      text.partial === domestic.partial &&
+      text.full === domestic.full
+      ? 'DE'
+      : 'other'
+  }
 
   const save = () => {
     if (!fields) return
@@ -232,7 +339,27 @@ export function TripDialog({
       ratePartialCents = toCents(partial)
       rateFullCents = toCents(full)
     }
-    const input = { ...fields, ratePartialCents, rateFullCents }
+    const dayRates = parseDayRates(dayRateTexts)
+    if (dayRates.invalid) {
+      toast.error(
+        t('{{date}}: bitte Ländercode und beide Pauschalen angeben', {
+          date: formatShortDate(dayRates.invalid)
+        })
+      )
+      return
+    }
+    if (advance.trim() && parseAmount(advance) === null) {
+      toast.error(t('Bitte den Vorschuss als Betrag angeben'))
+      return
+    }
+    const input = {
+      ...fields,
+      ratePartialCents,
+      rateFullCents,
+      dayRates: dayRates.rates,
+      exchangeRates,
+      advanceCents
+    }
     if (id === null) create.mutate(input)
     else update.mutate({ ...input, id })
   }
@@ -323,6 +450,17 @@ export function TripDialog({
                   />
                 </div>
                 <div>
+                  <Label htmlFor="trip-origin" className="mb-1 block">
+                    {t('Reiseweg von')}
+                  </Label>
+                  <Input
+                    id="trip-origin"
+                    placeholder={t('z. B. München')}
+                    value={fields.origin}
+                    onChange={(e) => set({ origin: e.target.value })}
+                  />
+                </div>
+                <div>
                   <Label htmlFor="trip-destination" className="mb-1 block">
                     {t('Reiseziel')}
                   </Label>
@@ -341,6 +479,21 @@ export function TripDialog({
                     maxLength={2}
                     value={fields.countryCode}
                     onChange={(e) => set({ countryCode: e.target.value.toUpperCase() })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="trip-advance" className="mb-1 block">
+                    {t('Vorschuss (€)')}
+                  </Label>
+                  <Input
+                    id="trip-advance"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={advance}
+                    onChange={(e) => {
+                      setAdvance(e.target.value)
+                      setDirty(true)
+                    }}
                   />
                 </div>
                 <div>
@@ -421,6 +574,7 @@ export function TripDialog({
                         <th className="py-1 font-normal">{t('Frühstück')}</th>
                         <th className="py-1 font-normal">{t('Mittag')}</th>
                         <th className="py-1 font-normal">{t('Abend')}</th>
+                        <th className="py-1 text-left font-normal">{t('Satz')}</th>
                         <th className="py-1 text-right font-normal">{t('Pauschale')}</th>
                       </tr>
                     </thead>
@@ -438,31 +592,104 @@ export function TripDialog({
                               [day.date]: { ...meals, [meal]: !meals[meal] }
                             }
                           })
+                        const choice = dayChoiceOf(day.date)
+                        const dayText = dayRateTexts[day.date]
+                        const setDayText = (patch: Partial<DayRateText>) => {
+                          setDayRateTexts((current) => ({
+                            ...current,
+                            [day.date]: { ...current[day.date], ...patch }
+                          }))
+                          setDirty(true)
+                        }
                         return (
-                          <tr key={day.date} className="border-t">
-                            <td className="py-1">{formatShortDate(day.date)}</td>
-                            <td className="py-1 text-muted-foreground">
-                              {TRIP_DAY_LABELS[day.kind]}
-                            </td>
-                            {(['breakfast', 'lunch', 'dinner'] as const).map((meal) => (
-                              <td key={meal} className="py-1 text-center">
-                                <input
-                                  type="checkbox"
-                                  className="h-4 w-4 accent-primary"
-                                  aria-label={`${formatShortDate(day.date)} ${
-                                    {
-                                      breakfast: t('Frühstück'),
-                                      lunch: t('Mittagessen'),
-                                      dinner: t('Abendessen')
-                                    }[meal]
-                                  } gestellt`}
-                                  checked={meals[meal]}
-                                  onChange={() => toggle(meal)}
-                                />
+                          <Fragment key={day.date}>
+                            <tr className="border-t">
+                              <td className="py-1">{formatShortDate(day.date)}</td>
+                              <td className="py-1 text-muted-foreground">
+                                {TRIP_DAY_LABELS[day.kind]}
                               </td>
-                            ))}
-                            <td className="py-1 text-right tabular-nums">{euro(day.netCents)}</td>
-                          </tr>
+                              {(['breakfast', 'lunch', 'dinner'] as const).map((meal) => (
+                                <td key={meal} className="py-1 text-center">
+                                  <input
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-primary"
+                                    aria-label={`${formatShortDate(day.date)} ${
+                                      {
+                                        breakfast: t('Frühstück'),
+                                        lunch: t('Mittagessen'),
+                                        dinner: t('Abendessen')
+                                      }[meal]
+                                    } gestellt`}
+                                    checked={meals[meal]}
+                                    onChange={() => toggle(meal)}
+                                  />
+                                </td>
+                              ))}
+                              <td className="py-1">
+                                <Select
+                                  value={choice}
+                                  onValueChange={(value) =>
+                                    setDayChoice(day.date, value as 'trip' | 'DE' | 'other')
+                                  }
+                                >
+                                  <SelectTrigger
+                                    className="h-7 w-32 text-xs"
+                                    aria-label={t('Pauschale am {{date}}', {
+                                      date: formatShortDate(day.date)
+                                    })}
+                                  >
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="trip">
+                                      {t('Wie Reise ({{value}})', { value: fields.countryCode })}
+                                    </SelectItem>
+                                    {fields.countryCode !== 'DE' && (
+                                      <SelectItem value="DE">{t('Inland (DE)')}</SelectItem>
+                                    )}
+                                    <SelectItem value="other">{t('Anderes Land…')}</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </td>
+                              <td className="py-1 text-right tabular-nums">{euro(day.netCents)}</td>
+                            </tr>
+                            {choice === 'other' && dayText && (
+                              <tr>
+                                <td colSpan={7} className="pb-2">
+                                  <div className="grid grid-cols-3 gap-2">
+                                    <Input
+                                      className="h-7 text-xs"
+                                      maxLength={2}
+                                      placeholder={t('Land, z. B. CH')}
+                                      aria-label={t('Land am {{date}}', {
+                                        date: formatShortDate(day.date)
+                                      })}
+                                      value={dayText.countryCode}
+                                      onChange={(e) =>
+                                        setDayText({ countryCode: e.target.value.toUpperCase() })
+                                      }
+                                    />
+                                    <Input
+                                      className="h-7 text-xs"
+                                      inputMode="decimal"
+                                      placeholder={t('An-/Abreise, über 8 Std.')}
+                                      aria-label={t('An-/Abreise, über 8 Std.')}
+                                      value={dayText.partial}
+                                      onChange={(e) => setDayText({ partial: e.target.value })}
+                                    />
+                                    <Input
+                                      className="h-7 text-xs"
+                                      inputMode="decimal"
+                                      placeholder={t('Voller Tag (24 Std.)')}
+                                      aria-label={t('Voller Tag (24 Std.)')}
+                                      value={dayText.full}
+                                      onChange={(e) => setDayText({ full: e.target.value })}
+                                    />
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
                         )
                       })}
                     </tbody>
@@ -605,6 +832,29 @@ export function TripDialog({
                     </div>
                   )}
                 </div>
+                {foreignCurrencies.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed p-2 text-sm">
+                    <span className="text-xs text-muted-foreground">
+                      {t('Kurs für Belege in Fremdwährung:')}
+                    </span>
+                    {foreignCurrencies.map((currency) => (
+                      <label key={currency} className="flex items-center gap-1">
+                        1 {currency} =
+                        <Input
+                          className="h-7 w-24 text-xs"
+                          inputMode="decimal"
+                          placeholder="1,0000"
+                          value={rateTexts[currency] ?? ''}
+                          onChange={(e) => {
+                            setRateTexts({ ...rateTexts, [currency]: e.target.value })
+                            setDirty(true)
+                          }}
+                        />
+                        €
+                      </label>
+                    ))}
+                  </div>
+                )}
                 {(trip?.receipts ?? []).length === 0 && id !== null && (
                   <p className="text-sm text-muted-foreground">
                     {t('Noch keine Belege zugeordnet.')}
@@ -650,18 +900,33 @@ export function TripDialog({
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('Belege (EUR)')}</span>
-                <span className="tabular-nums">{euro(trip?.receiptsCents ?? 0)}</span>
+                <span className="tabular-nums">{euro(receiptsCents)}</span>
               </div>
+              {missingRates.length > 0 && (
+                <p className="text-xs text-destructive">
+                  {t('Ohne Kurs nicht mitgerechnet: {{value}}', { value: missingRates.join(', ') })}
+                </p>
+              )}
               <div className="flex justify-between border-t pt-2 font-semibold">
                 <span>{t('Gesamt')}</span>
-                <span className="tabular-nums">
-                  {euro(
-                    (allowances?.allowancesCents ?? 0) +
-                      (allowances?.mileageCents ?? 0) +
-                      (trip?.receiptsCents ?? 0)
-                  )}
-                </span>
+                <span className="tabular-nums">{euro(totalCents)}</span>
               </div>
+              {advanceCents > 0 && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('./. Vorschuss')}</span>
+                    <span className="tabular-nums">− {euro(advanceCents)}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold">
+                    <span>
+                      {totalCents >= advanceCents ? t('Auszuzahlen') : t('Zurückzuzahlen')}
+                    </span>
+                    <span className="tabular-nums">
+                      {euro(Math.abs(totalCents - advanceCents))}
+                    </span>
+                  </div>
+                </>
+              )}
 
               <div className="space-y-2 border-t pt-3">
                 <p className="font-medium">{t('Abrechnung')}</p>

@@ -12,6 +12,19 @@ export const TripMealsInput = z.object({
   dinner: z.boolean()
 })
 
+const COUNTRY = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, 'Ländercode mit 2 Buchstaben (z. B. DE)')
+
+/** A day spent in another country than the trip's, with that country's two rates */
+export const TripDayRateInput = z.object({
+  countryCode: COUNTRY,
+  partialCents: z.number().int().min(0),
+  fullCents: z.number().int().min(0)
+})
+
 export const TripVehicle = z.enum(['car', 'other'])
 export type TripVehicle = z.infer<typeof TripVehicle>
 
@@ -22,12 +35,9 @@ export const TripFields = z.object({
   travellerName: z.string().trim().min(1, 'Bitte die reisende Person angeben').max(200),
   purpose: z.string().trim().max(500).default(''),
   destination: z.string().trim().max(200).default(''),
-  countryCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{2}$/, 'Ländercode mit 2 Buchstaben (z. B. DE)')
-    .default('DE'),
+  /** Where the trip started (Reiseweg von) */
+  origin: z.string().trim().max(200).default(''),
+  countryCode: COUNTRY.default('DE'),
   startAt: z.string().regex(DATE_TIME, 'Beginn mit Datum und Uhrzeit'),
   endAt: z.string().regex(DATE_TIME, 'Ende mit Datum und Uhrzeit'),
   overnight: z.boolean().default(true),
@@ -37,6 +47,14 @@ export const TripFields = z.object({
   kilometres: z.number().int().min(0).max(100_000).default(0),
   vehicle: TripVehicle.default('car'),
   meals: z.record(z.string().regex(ISO_DATE), TripMealsInput).default({}),
+  /** Days in another country than the trip's (a trip to Zürich with days in Germany) */
+  dayRates: z.record(z.string().regex(ISO_DATE), TripDayRateInput).default({}),
+  /** Euros per unit of a receipt currency ("CHF": 1.07); receipts without a rate are not added */
+  exchangeRates: z
+    .record(z.string().regex(/^[A-Z]{3}$/), z.number().positive().max(100_000))
+    .default({}),
+  /** Advance paid before the trip (Vorschuss), deducted from the payout */
+  advanceCents: z.number().int().min(0).default(0),
   category: ReceiptCategory.default('other'),
   notes: z.string().trim().max(2000).default('')
 })
@@ -64,6 +82,10 @@ export const TripDto = TripFields.extend({
   /** Receipts in euros */
   receiptsCents: z.number(),
   totalCents: z.number(),
+  /** totalCents less the advance; negative when the traveller pays back */
+  payoutCents: z.number(),
+  /** Currencies of receipts without an exchange rate: listed, not added */
+  unconvertedCurrencies: z.array(z.string()),
   /** The generated report, stored as a receipt; null before the first one */
   report: z
     .object({

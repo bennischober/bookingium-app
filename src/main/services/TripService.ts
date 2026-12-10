@@ -6,9 +6,11 @@ import {
   DOMESTIC_RATES,
   tripAllowances,
   tripTimesError,
+  type TripDayRate,
   type TripMeals
 } from '../travel/allowances'
-import { buildTripReport, receiptsTotalCents } from '../travel/tripReport'
+import { buildTripReport } from '../travel/tripReport'
+import { receiptsTotalCents, unconvertedCurrencies } from '../travel/currency'
 import { receiptFileName } from '../receipts/receiptFiles'
 import { storeReceiptFile } from '../utils/receiptStorage'
 import { deleteDocumentFile } from '../utils/fileStorage'
@@ -17,9 +19,10 @@ import type { TripDto, TripFields, TripVehicle, UpdateTripInput } from '../api/s
 
 type TripRow = NonNullable<ReturnType<TripRepository['getById']>>
 
-function mealsOf(raw: string): Record<string, TripMeals> {
+/** A JSON object column; {} when unreadable */
+function jsonOf<T>(raw: string): Record<string, T> {
   try {
-    const parsed = JSON.parse(raw) as Record<string, TripMeals>
+    const parsed = JSON.parse(raw) as Record<string, T>
     return parsed && typeof parsed === 'object' ? parsed : {}
   } catch {
     return {}
@@ -47,11 +50,15 @@ export class TripService {
         ([date, meal]) => days.has(date) && (meal.breakfast || meal.lunch || meal.dinner)
       )
     )
+    const dayRates = Object.fromEntries(
+      Object.entries(fields.dayRates).filter(([date]) => days.has(date))
+    )
     return {
       person_id: fields.personId,
       traveller_name: fields.travellerName,
       purpose: fields.purpose,
       destination: fields.destination,
+      origin: fields.origin,
       country_code: fields.countryCode,
       start_at: fields.startAt,
       end_at: fields.endAt,
@@ -61,6 +68,9 @@ export class TripService {
       kilometres: fields.kilometres,
       vehicle: fields.vehicle,
       meals: JSON.stringify(meals),
+      day_rates: JSON.stringify(dayRates),
+      exchange_rates: JSON.stringify(fields.exchangeRates),
+      advance_cents: fields.advanceCents,
       category: fields.category,
       notes: fields.notes
     }
@@ -75,6 +85,8 @@ export class TripService {
         fields.ratePartialCents !== null && fields.rateFullCents !== null
           ? { partialCents: fields.ratePartialCents, fullCents: fields.rateFullCents }
           : DOMESTIC_RATES,
+      countryCode: fields.countryCode,
+      dayRates: fields.dayRates,
       meals: fields.meals,
       kilometres: fields.kilometres,
       vehicle: fields.vehicle
@@ -89,6 +101,7 @@ export class TripService {
       travellerName: t.traveller_name,
       purpose: t.purpose,
       destination: t.destination,
+      origin: t.origin,
       countryCode: t.country_code,
       startAt: t.start_at,
       endAt: t.end_at,
@@ -97,7 +110,10 @@ export class TripService {
       rateFullCents: t.rate_full_cents,
       kilometres: t.kilometres,
       vehicle: t.vehicle as TripVehicle,
-      meals: mealsOf(t.meals),
+      meals: jsonOf<TripMeals>(t.meals),
+      dayRates: jsonOf<TripDayRate>(t.day_rates),
+      exchangeRates: jsonOf<number>(t.exchange_rates),
+      advanceCents: t.advance_cents,
       category: t.category as ReceiptCategory,
       notes: t.notes
     }
@@ -116,9 +132,8 @@ export class TripService {
         amountCents: receipt.amount_cents,
         currency: receipt.currency
       }))
-    const receiptsCents = receiptsTotalCents(
-      receipts.map((r) => ({ ...r, date: r.receiptDate, label: r.fileName, pdf: null }))
-    )
+    const receiptsCents = receiptsTotalCents(receipts, fields.exchangeRates)
+    const totalCents = allowances.allowancesCents + allowances.mileageCents + receiptsCents
     const report = this.repository.report(row.trip.id)
     return {
       ...fields,
@@ -128,7 +143,9 @@ export class TripService {
       allowancesCents: allowances.allowancesCents,
       mileageCents: allowances.mileageCents,
       receiptsCents,
-      totalCents: allowances.allowancesCents + allowances.mileageCents + receiptsCents,
+      totalCents,
+      payoutCents: totalCents - fields.advanceCents,
+      unconvertedCurrencies: unconvertedCurrencies(receipts, fields.exchangeRates),
       report: report
         ? {
             receiptId: report.receipt.id,
@@ -215,7 +232,9 @@ export class TripService {
     const pdf = await buildTripReport({
       companyName: trip.companyName,
       travellerName: trip.travellerName,
+      travellerAddress: trip.personId ? this.repository.travellerAddress(trip.personId) : [],
       purpose: trip.purpose,
+      origin: trip.origin,
       destination: trip.destination,
       countryCode: trip.countryCode,
       startAt: trip.startAt,
@@ -224,6 +243,8 @@ export class TripService {
       vehicle: trip.vehicle,
       allowances: tripAllowances(this.inputOf(trip)),
       receipts,
+      exchangeRates: trip.exchangeRates,
+      advanceCents: trip.advanceCents,
       notes: trip.notes
     })
     const endDate = trip.endAt.slice(0, 10)
