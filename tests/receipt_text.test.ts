@@ -51,7 +51,8 @@ Datum 14.10.26 Uhrzeit 13:44 Bon-Nr. 4711`
       amountCents: 8131,
       currency: 'EUR',
       reference: '4711',
-      supplierNames: []
+      // No legal form: the letterhead line is the guess
+      supplierNames: ['Tankstelle Muster']
     })
   })
 
@@ -253,5 +254,33 @@ describe('datesIn / amountsIn', () => {
     expect(amountsIn("1,234.56 und CHF 1'234.50")).toEqual([123456, 123450])
     expect(amountsIn('-12,50')).toEqual([-1250])
     expect(amountsIn('2 Stück, Version 1.2.34, 1.234.56')).toEqual([])
+  })
+})
+
+describe('English invoices', () => {
+  it('reads a US-style date under "Billed On" and a letterhead without legal form', () => {
+    const text = `BEISPIEL
+Musterkaj 31, 1. floor
+Copenhagen N, Capital City Region 2400
+Denmark
+Invoice # 277625
+Billed On Nov 8, 2026
+Due On Nov 9, 2026
+Bill To
+Max Muster
+VAT Number/Tax ID: DE123456789
+Date Description Qty Price Subtotal
+Nov 8 – Dec 8, 2026 2 songs monthly 1 €15.00 €15.00
+Total €15.00
+Amount Due €0.00`
+    expect(readReceiptText(text)).toMatchObject({
+      receiptDate: '2026-11-08',
+      amountCents: 1500,
+      currency: 'EUR',
+      reference: '277625',
+      supplierNames: ['BEISPIEL'],
+      recipientVatIds: ['DE123456789']
+    })
+    expect(datesIn('Nov 8, 2026 and Dec. 24 2026')).toEqual(['2026-11-08', '2026-12-24'])
   })
 })

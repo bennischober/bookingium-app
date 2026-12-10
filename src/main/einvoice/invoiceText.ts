@@ -108,5 +108,24 @@ export function readInvoiceText(text: string): InvoiceTextFacts {
     })
   }
 
+  // International layouts put the postcode after the town, the street on the line above:
+  // "Birkedommervej 31, 1. floor" / "Copenhagen N, Capital Region 2400"
+  const lines = flat.split(/\r?\n/).map((line) => line.replace(/\s+/g, ' ').trim())
+  lines.forEach((line, i) => {
+    const place = /^(\p{L}[\p{L} .'-]{1,40}?)(?:,[\p{L} .'-]{0,40})? (\d{4,5})$/u.exec(line)
+    const street =
+      place && /^(\p{L}[\p{L}ß. -]{1,40}?) (\d{1,4}[a-zA-Z]?)\b/u.exec(lines[i - 1] ?? '')
+    if (!place || !street || /^(rechnung|nr|kunden|invoice|seite|page|datum)/i.test(street[1])) {
+      return
+    }
+    if (addresses.some((address) => address.zipCode === place[2])) return
+    addresses.push({
+      street: street[1],
+      streetNumber: street[2],
+      zipCode: place[2],
+      city: place[1].trim()
+    })
+  })
+
   return { ibans, bics, vatIds, taxNumbers, emails, phones, addresses }
 }

@@ -63,7 +63,9 @@ const DATE_PATTERNS: RegExp[] = [
   // 2026-11-03
   /\b(\d{4})-(\d{2})-(\d{2})\b/g,
   // 3. November 2026, 3 Nov 2026
-  /\b(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]{3,9})\.?\s+(\d{4})\b/g
+  /\b(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]{3,9})\.?\s+(\d{4})\b/g,
+  // Nov 8, 2026 (English invoices)
+  /\b([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/g
 ]
 
 function isoDate(year: number, month: number, day: number): string | null {
@@ -82,9 +84,12 @@ export function datesIn(text: string): string[] {
       let iso: string | null = null
       if (index === 0) iso = isoDate(Number(match[3]), Number(match[2]), Number(match[1]))
       else if (index === 1) iso = isoDate(Number(match[1]), Number(match[2]), Number(match[3]))
-      else {
+      else if (index === 2) {
         const month = MONTHS[match[2].toLowerCase()]
         if (month) iso = isoDate(Number(match[3]), month, Number(match[1]))
+      } else {
+        const month = MONTHS[match[1].toLowerCase()]
+        if (month) iso = isoDate(Number(match[3]), month, Number(match[2]))
       }
       if (iso) found.push({ at: match.index ?? 0, iso })
     }
@@ -181,7 +186,7 @@ function totalOf(lines: string[]): Total | null {
 }
 
 const DATE_LABEL =
-  /\b(rechnungsdatum|belegdatum|ausstellungsdatum|buchungsdatum|kaufdatum|ausgestellt am|invoice date|date of issue|issue date|date issued|datum|date)\b/i
+  /\b(rechnungsdatum|belegdatum|ausstellungsdatum|buchungsdatum|kaufdatum|ausgestellt am|invoice date|billed on|billing date|date of issue|issue date|date issued|datum|date)\b/i
 // "Datum der Lieferung", or a line that is about another date (period, validity, due date)
 const NOT_INVOICE_DATE =
   /\b(liefer|leistung|fällig|zahlbar|due|bestell|auftrag|zeitraum|gültig|valid|abgebucht|abbuchung)/i
@@ -343,6 +348,16 @@ export function readReceiptText(text: string): ReceiptTextFields {
   const ordered = [...named.filter(nearVat), ...named.filter((entry) => !nearVat(entry))]
   const supplierNames: string[] = []
   for (const { name } of ordered) if (!supplierNames.includes(name)) supplierNames.push(name)
+  // No name with a legal form ("WARM", "Tankstelle Muster"): a short first line is the letterhead
+  const head = lines[0] ?? ''
+  if (
+    supplierNames.length === 0 &&
+    !recipient.has(0) &&
+    /^\p{L}[\p{L}\d &.'’-]{1,39}$/u.test(head) &&
+    !/^(rechnung|invoice|quittung|beleg|receipt|kassenbon|bon|gutschrift)\b/i.test(head)
+  ) {
+    supplierNames.push(head)
+  }
 
   return {
     receiptDate: dateOf(lines, text),

@@ -52,6 +52,25 @@ describe('invoice text', () => {
     ).toEqual(['Beispielweg 12, 50667 Koeln', 'Musterweg 5, 10115 Berlin'])
   })
 
+  it('reads international addresses with the postcode after the town', () => {
+    const facts = readInvoiceText(
+      [
+        'BEISPIEL',
+        'Musterkaj   31,   1.   floor',
+        'Copenhagen N, Capital City Region 2400',
+        'Denmark',
+        'Bill To',
+        'Max Muster',
+        'Musterstraße 13',
+        'Beispielstadt 87541',
+        'Germany'
+      ].join('\n')
+    )
+    expect(
+      facts.addresses.map((a) => `${a.street} ${a.streetNumber}, ${a.zipCode} ${a.city}`)
+    ).toEqual(['Musterkaj 31, 2400 Copenhagen N', 'Musterstraße 13, 87541 Beispielstadt'])
+  })
+
   it(
     'reads the text of a PDF',
     async () => {
