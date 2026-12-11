@@ -87,6 +87,7 @@ const api = {
   pickLabelCopyFile: () => ipcRenderer.invoke('release:pickLabelCopy'),
   pickSettlementFile: () => ipcRenderer.invoke('settlement:pickFile'),
   pickReceiptFiles: () => ipcRenderer.invoke('receipt:pickFiles'),
+  pickBankStatementFile: () => ipcRenderer.invoke('bankStatement:pickFile'),
   pickShowFolder: (mode: 'folder' | 'files') => ipcRenderer.invoke('showFolder:pick', mode),
 
   /** An error nothing caught, for the local error log */

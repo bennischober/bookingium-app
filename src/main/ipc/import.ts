@@ -57,6 +57,16 @@ export function registerImportIpc(): void {
     return result.canceled ? null : (result.filePaths[0] ?? null)
   })
 
+  /** Picks a bank statement; reading it goes through tRPC (bankStatement.import) */
+  ipcMain.handle('bankStatement:pickFile', async (event): Promise<string | null> => {
+    const result = await showOpenDialogFor(event.sender, {
+      title: 'Kontoauszug wählen',
+      properties: ['openFile'],
+      filters: [{ name: 'Kontoauszug (CAMT oder CSV)', extensions: ['xml', 'zip', 'csv', 'txt'] }]
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+
   /** #222: picks a received e-invoice; reading it goes through tRPC (einvoiceParty.read) */
   ipcMain.handle('einvoice:pickFile', async (event): Promise<string | null> => {
     const result = await showOpenDialogFor(event.sender, {

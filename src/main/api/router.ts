@@ -49,6 +49,7 @@ import { eventStepRouter } from './routers/event_step.router'
 import { companyEnrichmentRouter } from './routers/company_enrichment.router'
 import { einvoicePartyRouter } from './routers/einvoice_party.router'
 import { receiptRouter } from './routers/receipt.router'
+import { bankStatementRouter } from './routers/bank_statement.router'
 import { tripRouter } from './routers/trip.router'
 import { accessRouter } from './routers/access.router'
 import { staffRouter } from './routers/staff.router'
@@ -114,6 +115,7 @@ export const router = t.router({
   companyEnrichment: companyEnrichmentRouter,
   einvoiceParty: einvoicePartyRouter,
   receipt: receiptRouter,
+  bankStatement: bankStatementRouter,
   trip: tripRouter,
   access: accessRouter,
   staff: staffRouter,

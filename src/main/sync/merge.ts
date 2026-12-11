@@ -64,6 +64,9 @@ export const MERGE_ORDER: readonly string[] = [
   'trip',
   'receipt',
   'datev_transfer',
+  // imported bank bookings, then what they pay (invoices and receipts come first)
+  'bank_transaction',
+  'payment_allocation',
   'invoice_status_change',
   'management_contract',
   'management_contract_member',
@@ -222,6 +225,11 @@ export function keyOf(table: string, row: Row): string | null {
     case 'datev_transfer':
       // the send key is unique per upload
       return key(row.send_key)
+    case 'bank_transaction':
+      // the same booking imported on two computers
+      return key(row.fingerprint)
+    case 'payment_allocation':
+      return key(row.transaction_id, row.invoice_id, row.receipt_id)
     case 'employee':
       return key(row.id_prefix)
     case 'staff_grant':

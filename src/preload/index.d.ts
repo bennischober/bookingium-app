@@ -167,6 +167,8 @@ export interface DocumentAPI {
   pickSettlementFile: () => Promise<string | null>
   /** #225: open dialog for receipts (PDF, XML, JPG, PNG), several at once; [] if canceled */
   pickReceiptFiles: () => Promise<string[]>
+  /** Open dialog for a bank statement (CAMT .xml/.zip or CSV); its path, null if canceled */
+  pickBankStatementFile: () => Promise<string | null>
   /** Show-Ordner: the folder of a show, or single files of it ([] when cancelled) */
   pickShowFolder: (mode: 'folder' | 'files') => Promise<string[]>
   /** An error nothing caught, for the local error log (main scrubs it) */

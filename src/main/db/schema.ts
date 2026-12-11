@@ -981,6 +981,68 @@ export const invoice_email_pending = sqliteTable(
   ]
 )
 
+/**
+ * A booking from an imported bank statement (Kontoauszug, CAMT.053 or CSV). `fingerprint` is
+ * the same when the statement is imported again (payment/bankStatement.ts), so nothing is
+ * stored twice. Money in is positive.
+ */
+export const bank_transaction = sqliteTable(
+  'bank_transaction',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    // The own account, '' when the file does not say (CSV)
+    account_iban: text('account_iban').default('').notNull(),
+    booking_date: text('booking_date').notNull(),
+    amount_cents: integer('amount_cents').notNull(),
+    currency: text('currency').default('EUR').notNull(),
+    counterparty_name: text('counterparty_name').default('').notNull(),
+    counterparty_iban: text('counterparty_iban').default('').notNull(),
+    purpose: text('purpose').default('').notNull(),
+    fingerprint: text('fingerprint').notNull(),
+    source_file_name: text('source_file_name').default('').notNull(),
+    // Needs no invoice or receipt (fees, salaries, transfers between own accounts)
+    ignored: integer('ignored', { mode: 'boolean' }).default(false).notNull(),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    uniqueIndex('bank_transaction_fingerprint_idx').on(table.fingerprint),
+    index('bank_transaction_date_idx').on(table.booking_date)
+  ]
+)
+
+/**
+ * Part of a booking paying an issued invoice (money in) or a receipt (money out), exactly one
+ * of them. Several rows per invoice are partial payments.
+ */
+export const payment_allocation = sqliteTable(
+  'payment_allocation',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }).$defaultFn(nextRowId),
+    transaction_id: integer('transaction_id')
+      .notNull()
+      .references(() => bank_transaction.id, { onDelete: 'cascade' }),
+    invoice_id: integer('invoice_id').references(() => invoice.id, { onDelete: 'cascade' }),
+    receipt_id: integer('receipt_id').references(() => receipt.id, { onDelete: 'cascade' }),
+    // > 0, the part of the booking's amount (without sign)
+    amount_cents: integer('amount_cents').notNull(),
+    created_at: text('created_at')
+      .default(sql`(datetime('now'))`)
+      .notNull()
+  },
+  (table) => [
+    index('payment_allocation_transaction_idx').on(table.transaction_id),
+    index('payment_allocation_invoice_idx').on(table.invoice_id),
+    index('payment_allocation_receipt_idx').on(table.receipt_id),
+    check(
+      'payment_allocation_target_check',
+      sql.raw('("invoice_id" IS NULL) <> ("receipt_id" IS NULL)')
+    ),
+    check('payment_allocation_amount_check', sql.raw('"amount_cents" > 0'))
+  ]
+)
+
 // Each status an invoice moved to (issued, paid, overdue, back to issued,
 // cancelled), for its Verlauf
 export const invoice_status_change = sqliteTable(
@@ -2378,6 +2440,8 @@ export const schema = {
   trip,
   receipt,
   datev_transfer,
+  bank_transaction,
+  payment_allocation,
   management_contract,
   management_contract_member,
   band_agreement,
