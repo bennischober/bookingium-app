@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react'
 import { trpcReact } from '@/lib/trpc'
 import { formatShortDate } from '@/lib/utils'
+import { KskList } from '@/components/report/KskList'
 import { ListPageHeader } from '@/components/ListPageHeader'
 import {
   Select,
@@ -56,7 +57,7 @@ function StatTile({ label, value, note }: { label: string; value: string; note?:
 
 /** Fees per month as bars, one series: the title names it, each bar has its tooltip */
 function MonthChart({ months, year }: { months: YearReportDto['months']; year: number }) {
-  const max = Math.max(...months.map((month) => month.fees), 0)
+  const max = Math.max(...months.map((month) => month.fees + month.pendingFees), 0)
   const now = new Date()
   const current = now.getFullYear() === year ? now.getMonth() + 1 : null
   const monthName = (month: number) =>
@@ -66,7 +67,7 @@ function MonthChart({ months, year }: { months: YearReportDto['months']; year: n
     <figure className="flex h-full flex-col rounded-lg border bg-card p-4">
       <figcaption className="mb-4 flex items-baseline justify-between gap-4">
         <span className="font-medium">{t('Gagen pro Monat (netto)')}</span>
-        {max > 0 && (
+        {best.fees > 0 && (
           <span className="text-xs text-muted-foreground">
             {t('Stärkster Monat: {{month}} mit {{fees}}', {
               month: monthName(best.month),
@@ -87,24 +88,36 @@ function MonthChart({ months, year }: { months: YearReportDto['months']; year: n
           </span>
         )}
         {months.map((month) => {
-          const label = t('{{month}}: {{fees}} aus {{count}} Shows', {
-            month: monthName(month.month),
-            fees: euro(month.fees),
-            count: month.shows
-          })
+          const label = [
+            t('{{month}}: {{fees}} aus {{count}} Shows', {
+              month: monthName(month.month),
+              fees: euro(month.fees),
+              count: month.shows
+            }),
+            month.pendingFees > 0 &&
+              t('zzgl. {{fee}} unbestätigt', { fee: euro(month.pendingFees) })
+          ]
+            .filter(Boolean)
+            .join(', ')
           return (
             <div
               key={month.month}
               role="listitem"
               aria-label={label}
               title={label}
-              className="group relative flex h-full flex-1 items-end"
+              className="group relative flex h-full flex-1 flex-col justify-end"
             >
               <span className="pointer-events-none absolute -top-6 left-1/2 z-10 hidden -translate-x-1/2 rounded bg-popover px-1.5 py-0.5 text-[11px] whitespace-nowrap text-popover-foreground shadow group-hover:block tabular-nums">
                 {euro(month.fees)}
               </span>
+              {month.pendingFees > 0 && (
+                <div
+                  className="w-full rounded-t border border-b-0 border-dashed border-foreground/40"
+                  style={{ height: `${(month.pendingFees / max) * 100}%` }}
+                />
+              )}
               <div
-                className={`w-full rounded-t transition-colors ${
+                className={`w-full ${month.pendingFees > 0 ? '' : 'rounded-t'} transition-colors ${
                   month.month === current
                     ? 'bg-foreground/80'
                     : 'bg-foreground/40 group-hover:bg-foreground/80'
@@ -313,7 +326,7 @@ export default function ReportPage() {
       <ListPageHeader
         title={t('Auswertung')}
         description={t(
-          'Shows, Gagen und Rechnungen eines Jahres, je Band und Monat. Abgesagte Shows zählen nicht, Beträge netto in Euro.'
+          'Shows, Gagen und Rechnungen eines Jahres, je Band und Monat. Gagen zählen, sobald die Show bestätigt ist. Beträge netto in Euro.'
         )}
       >
         <Select value={String(year)} onValueChange={(value) => setYear(Number(value))}>
@@ -346,9 +359,14 @@ export default function ReportPage() {
                   label={t('Gagen (netto)')}
                   value={euro(data.fees)}
                   note={
-                    data.shows > 0
-                      ? t('Ø {{fee}} pro Show', { fee: euro(data.fees / data.shows) })
-                      : undefined
+                    [
+                      data.confirmed > 0 &&
+                        t('Ø {{fee}} pro Show', { fee: euro(data.fees / data.confirmed) }),
+                      data.pendingFees > 0 &&
+                        t('zzgl. {{fee}} unbestätigt', { fee: euro(data.pendingFees) })
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined
                   }
                 />
               </div>
@@ -405,7 +423,14 @@ export default function ReportPage() {
                           <span className="text-muted-foreground"> ({row.confirmed})</span>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{euro(row.fees)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">
+                        {euro(row.fees)}
+                        {row.pendingFees > 0 && (
+                          <span className="block text-xs text-muted-foreground">
+                            {t('zzgl. {{fee}} unbestätigt', { fee: euro(row.pendingFees) })}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-2 text-right tabular-nums">{euro(row.invoiced)}</td>
                       <td className="px-4 py-2 tabular-nums">
                         <div className="flex items-center justify-end gap-2">
@@ -437,6 +462,15 @@ export default function ReportPage() {
                 </p>
               )}
             </div>
+          </Section>
+
+          <Section
+            title={t('Künstlersozialkasse (KSK)')}
+            description={t(
+              'Honorare an Selbstständige aus Musik, Foto, Grafik und Text, für die Meldung bis 31. März des Folgejahres.'
+            )}
+          >
+            <KskList year={year} />
           </Section>
         </>
       )}

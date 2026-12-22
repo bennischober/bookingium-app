@@ -17,6 +17,7 @@ import {
 import { ListPageHeader } from '@/components/ListPageHeader'
 import { UtilizationBar } from '@/components/event-hub/TicketsTab'
 import { TourEditDialog } from '@/components/tour/TourEditDialog'
+import { ShowResult } from '@/components/costs/ShowResult'
 import { TourPapers } from '@/components/tour/TourPapers'
 import { soldOf } from '../../../main/advancing/advancing'
 import {
@@ -133,7 +134,7 @@ export default function TourPage() {
     })
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col p-6">
+    <div className="flex w-full flex-col p-6">
       <ListPageHeader
         title={t('Touren')}
         description={t('Advancing und Ticketverkäufe aller Shows einer Tour auf einen Blick.')}
@@ -222,7 +223,7 @@ export default function TourPage() {
             )}
           </div>
 
-          <div className="min-h-0 overflow-auto rounded-md border">
+          <div className="max-h-[65vh] shrink-0 overflow-auto rounded-md border">
             <table className="w-full text-sm" aria-label={t('Shows der Tour')}>
               <thead className="sticky top-0 z-10 bg-muted text-left">
                 <tr>
@@ -366,6 +367,7 @@ export default function TourPage() {
       {tour && shows.isSuccess && list.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('Keine Shows in dieser Tour.')}</p>
       )}
+      {tour && <ShowResult tour={tour} />}
       {tour && <TourPapers tour={tour} />}
     </div>
   )

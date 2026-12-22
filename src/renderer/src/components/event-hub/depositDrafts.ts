@@ -11,13 +11,16 @@ export interface DepositDraft {
   dueDate: string
   /** #201: ISO date it was paid; '' = still open */
   paidAt: string
+  /** The invoice it is billed with, kept as it is */
+  invoiceId?: number | null
 }
 
 export function toDepositDrafts(deposits: DealMemoDeposit[]): DepositDraft[] {
   return deposits.map((deposit) => ({
     amount: deposit.amount.toString(),
     dueDate: deposit.dueDate ?? '',
-    paidAt: deposit.paidAt ?? ''
+    paidAt: deposit.paidAt ?? '',
+    invoiceId: deposit.invoiceId
   }))
 }
 
@@ -27,7 +30,8 @@ export function fromDepositDrafts(drafts: DepositDraft[]): DealMemoDeposit[] {
     .map((draft) => ({
       amount: parseFloat(draft.amount),
       dueDate: draft.dueDate || null,
-      paidAt: draft.paidAt || null
+      paidAt: draft.paidAt || null,
+      invoiceId: draft.invoiceId
     }))
     .filter((deposit) => deposit.amount > 0)
 }

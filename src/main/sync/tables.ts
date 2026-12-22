@@ -98,6 +98,13 @@ export const ALIAS_KEYS: Readonly<Record<string, readonly AliasKey[]>> = {
   external_booking: [{ columns: ['agency', 'source_key'] }],
   management_contract_member: [{ columns: ['contract_id', 'person_id'] }],
   management_share: [{ columns: ['invoice_id'] }],
+  // the same statement imported on two computers
+  bank_transaction: [{ columns: ['fingerprint'] }],
+  // assigned on both: no unique key in the database, so the sync looks before it inserts
+  payment_allocation: [
+    { columns: ['transaction_id', 'invoice_id', 'amount_cents'] },
+    { columns: ['transaction_id', 'receipt_id', 'amount_cents'] }
+  ],
   event_settlement: [{ columns: ['deal_memo_id'] }],
   event_advancing: [{ columns: ['deal_memo_id'] }],
   event_ticket_quota: [{ columns: ['deal_memo_id'] }],

@@ -5,12 +5,16 @@ import { app, BrowserWindow, dialog, shell } from 'electron'
 import { join } from 'path'
 import { mkdir, writeFile } from 'fs/promises'
 import { ExportService } from '../../services/ExportService'
+import { ReportService } from '../../services/ReportService'
+import { requireAdmin } from '../access'
+import { YearReportInput } from '../schemas/report.schema'
 import { ContactListService, contactListCsv } from '../../services/ContactListService'
 import { ContactListSource } from '../schemas/contactList.schema'
 import { EXPORT_LIST_LABELS, ExportListInput, type ExportResultDto } from '../schemas/export.schema'
 
 const t = initTRPC.create()
 const service = container.resolve(ExportService)
+const reportService = container.resolve(ReportService)
 const contactListService = container.resolve(ContactListService)
 
 // Only files written by this router may be opened via openExport
@@ -87,6 +91,26 @@ export const exportRouter = t.router({
       const filtered = input.search || input.kind ? ' (gefiltert)' : ''
       const fileName = `${EXPORT_LIST_LABELS[input.list]}${filtered} ${today()}.csv`
       const filePath = await askSavePath(fileName, 'Als CSV-Datei exportieren', {
+        name: 'CSV-Datei',
+        extensions: ['csv']
+      })
+      if (!filePath) return { canceled: true, filePath: null, rows: 0 }
+      try {
+        await writeFile(filePath, service.csv(table, locale()), 'utf-8')
+      } catch (error) {
+        throw exportFailed(error)
+      }
+      exportedFiles.add(filePath)
+      return { canceled: false, filePath, rows: table.rows.length }
+    }),
+
+  /** The year's fees to artists for the Künstlersozialkasse */
+  exportKsk: t.procedure
+    .input(YearReportInput)
+    .mutation(async ({ input }): Promise<ExportResultDto> => {
+      requireAdmin()
+      const table = reportService.kskTable(input.year)
+      const filePath = await askSavePath(`${table.name}.csv`, 'Als CSV-Datei exportieren', {
         name: 'CSV-Datei',
         extensions: ['csv']
       })

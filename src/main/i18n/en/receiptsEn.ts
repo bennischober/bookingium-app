@@ -43,5 +43,10 @@ export const receiptsEn: Record<string, string> = {
   'Währung mit 3 Buchstaben (z. B. EUR)': 'Currency with 3 letters (e.g. EUR)',
   'Nicht an DATEV übergeben': 'Not handed over to DATEV',
   'Belege noch nicht an DATEV übergeben': 'Receipts not handed over to DATEV yet',
-  'Alle Belege': 'All receipts'
+  'Alle Belege': 'All receipts',
+  'Honorar für die KSK (netto, €)': 'Fee for the KSK (net, €)',
+  'Kein KSK-Honorar': 'No KSK fee',
+  'Das KSK-Honorar ist kein Betrag': 'The KSK fee is not an amount',
+  'Was davon an Selbstständige aus Musik, Foto, Grafik oder Text ging. Es steht in der Auswertung in der KSK-Jahresliste.':
+    'What of it went to freelancers in music, photography, design or writing. It appears in the KSK list of the report.'
 }

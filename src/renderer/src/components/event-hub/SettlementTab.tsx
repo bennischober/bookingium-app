@@ -251,7 +251,12 @@ export function SettlementTab({
   const gageEuroCents = result && input ? gageInEuroCents(result.gageCents, input) : null
   const fee =
     gageEuroCents !== null && contract
-      ? managementFee(gageEuroCents, contract.agencyPercent, contract.commissionPercent, 19)
+      ? managementFee(
+          gageEuroCents,
+          contract.agencyPercent,
+          contract.commissionPercent,
+          contract.vatRate
+        )
       : null
 
   const update = (patch: Partial<SettlementInput>) => {
@@ -823,7 +828,10 @@ export function SettlementTab({
                       })}
                       value={euroText(fee.netCents)}
                     />
-                    <Row label={t('zzgl. 19 % MwSt.')} value={euroText(fee.vatCents)} />
+                    <Row
+                      label={t('zzgl. {{rate}} % MwSt.', { rate: contract?.vatRate ?? 0 })}
+                      value={euroText(fee.vatCents)}
+                    />
                     <Row label={t('Rechnung brutto')} value={euroText(fee.grossCents)} strong />
                     {query.data?.feeInvoice && query.data.feeInvoice.status !== 'cancelled' ? (
                       <Button

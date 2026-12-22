@@ -65,7 +65,8 @@ export class DealMemoMapper {
       deposits: (entity.deposits ?? []).map((d) => ({
         amount: fromCents(d.amount_cents),
         dueDate: d.due_date,
-        paidAt: d.paid_at
+        paidAt: d.paid_at,
+        invoiceId: d.invoice_id
       })),
       contractNotes: entity.contract_notes ?? '',
       contractSentAt: entity.contract_sent_at,

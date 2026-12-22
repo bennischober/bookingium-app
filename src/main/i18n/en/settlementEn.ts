@@ -74,7 +74,7 @@ export const settlementEn: Record<string, string> = {
   'Gage netto': 'Fee net',
   'abzgl. {{agencyPercent}} % Agentur': 'less {{agencyPercent}} % agency',
   'davon {{commissionPercent}} %': 'of which {{commissionPercent}} %',
-  'zzgl. 19 % MwSt.': 'plus 19 % VAT',
+  'zzgl. {{rate}} % MwSt.': 'plus {{rate}} % VAT',
   'Rechnung brutto': 'Invoice gross',
   'Entwurf öffnen': 'Open draft',
   '{{invoiceNumberLabel}} öffnen': 'Open {{invoiceNumberLabel}}',

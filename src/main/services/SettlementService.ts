@@ -45,7 +45,8 @@ export class SettlementService {
             id: contract.id,
             managementCompanyName: contract.managementCompanyName ?? '',
             commissionPercent: contract.commissionPercent,
-            agencyPercent: contract.agencyPercent
+            agencyPercent: contract.agencyPercent,
+            vatRate: this.repository.feeVatRate(contract.managementCompanyId)
           }
         : null,
       feeInvoice: this.repository.feeInvoice(row?.fee_invoice_id ?? null)

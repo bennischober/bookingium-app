@@ -1,0 +1,1 @@
+ALTER TABLE `receipt` ADD `ksk_cents` integer;

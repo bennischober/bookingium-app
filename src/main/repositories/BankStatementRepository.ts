@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gte, inArray, lte, sql, type SQL } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 import { db } from '../db'
 import { schema } from '../db/schema'
@@ -16,8 +16,10 @@ const invoice = schema.invoice
 const receipt = schema.receipt
 const snapshot = schema.invoice_party_snapshot
 
-const assigned = sql<number>`coalesce((SELECT sum(${allocation.amount_cents}) FROM ${allocation}
-  WHERE ${allocation.transaction_id} = ${tx.id}), 0)`
+// Names written out: in a select from one table drizzle drops the table of a column, and a bare
+// "id" would be the allocation's own
+const assigned = sql<number>`coalesce((SELECT sum("pa"."amount_cents") FROM "payment_allocation" "pa"
+  WHERE "pa"."transaction_id" = "bank_transaction"."id"), 0)`
 
 /** What has been paid of an invoice, from the bank bookings assigned to it (cents) */
 export const invoicePaidCents = sql<number>`coalesce((SELECT sum("pa"."amount_cents")
@@ -36,6 +38,7 @@ export type OpenItemRow = {
   reference: string
   partyName: string
   partyIban: string
+  currency: string
   openCents: number
   /** An invoice marked paid by hand, with no booking for it yet */
   settled: boolean
@@ -57,6 +60,16 @@ export class BankStatementRepository {
           .map((stored) => ({ ...stored, assignedCents: 0 }))
       )
     )
+  }
+
+  /** The stored bookings from one day to another (both included) */
+  between(from: string, to: string) {
+    return db
+      .select()
+      .from(tx)
+      .where(and(gte(tx.booking_date, from), lte(tx.booking_date, to)))
+      .orderBy(tx.id)
+      .all()
   }
 
   getById(id: number): TransactionRow | undefined {
@@ -172,6 +185,7 @@ export class BankStatementRepository {
         partyName: snapshot.legal_name,
         partyIban: snapshot.iban,
         status: invoice.status,
+        currency: invoice.currency,
         openCents: sql<number>`${invoice.total_gross_cents} - ${invoicePaidCents}`
       })
       .from(invoice)
@@ -189,6 +203,7 @@ export class BankStatementRepository {
         id: receipt.id,
         reference: receipt.reference,
         partyName: supplierName,
+        currency: receipt.currency,
         openCents: sql<number>`abs(${receipt.amount_cents}) - ${receiptPaidCents}`
       })
       .from(receipt)
@@ -207,6 +222,7 @@ export class BankStatementRepository {
         reference: row.number === null ? '' : String(row.number),
         partyName: row.partyName ?? '',
         partyIban: row.partyIban ?? '',
+        currency: row.currency,
         openCents: row.openCents,
         settled: row.status === 'paid'
       })),
@@ -216,6 +232,7 @@ export class BankStatementRepository {
         reference: row.reference,
         partyName: row.partyName,
         partyIban: '',
+        currency: row.currency,
         openCents: row.openCents,
         settled: false
       }))
@@ -228,6 +245,7 @@ export class BankStatementRepository {
       .select({
         status: invoice.status,
         kind: invoice.kind,
+        currency: invoice.currency,
         totalCents: invoice.total_gross_cents,
         paidCents: invoicePaidCents
       })
@@ -238,7 +256,11 @@ export class BankStatementRepository {
 
   receiptPayment(id: number) {
     return db
-      .select({ amountCents: receipt.amount_cents, paidCents: receiptPaidCents })
+      .select({
+        amountCents: receipt.amount_cents,
+        currency: receipt.currency,
+        paidCents: receiptPaidCents
+      })
       .from(receipt)
       .where(eq(receipt.id, id))
       .get()

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RowActionButton } from '@/components/row-action-button'
+import { emptyLineFor } from '@/components/invoice/invoiceFormState'
 import {
   Dialog,
   DialogContent,
@@ -176,7 +177,15 @@ function BillQuarterDialog({
   const initial = lastEndedQuarter()
   const [quarter, setQuarter] = useState(initial.quarter)
   const [year, setYear] = useState(String(initial.year))
-  const [taxRate, setTaxRate] = useState('19')
+  // The management company's own rate until another is typed (0 for a small business)
+  const [typedTaxRate, setTaxRate] = useState<string | null>(null)
+  const management = trpcReact.company.getById.useQuery(
+    { id: contract.managementCompanyId ?? 0 },
+    {
+      enabled: contract.managementCompanyId !== null
+    }
+  )
+  const taxRate = typedTaxRate ?? emptyLineFor(management.data).taxRate
   const [lines, setLines] = useState<IncomeLine[]>([
     { key: 1, description: t('Konzerte'), amount: '' }
   ])

@@ -330,3 +330,64 @@ export function entryFingerprints(entries: StatementEntry[]): string[] {
     return count === 0 ? base : `${base}|${count}`
   })
 }
+
+type StoredBooking = {
+  booking_date: string
+  amount_cents: number
+  currency: string
+  account_iban: string
+  counterparty_iban: string
+  purpose: string
+  fingerprint: string
+  source_file_name: string
+}
+
+type StatementFormat = 'camt' | 'pdf' | 'csv'
+
+function formatOf(fileName: string): StatementFormat {
+  const extension = fileName.toLowerCase().split('.').pop()
+  if (extension === 'xml' || extension === 'zip') return 'camt'
+  return extension === 'pdf' ? 'pdf' : 'csv'
+}
+
+const compact = (value: string): string => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+/** Two IBANs do not contradict each other: one is missing or they are the same */
+const ibansFit = (a: string, b: string): boolean =>
+  !a || !b || a.replace(/\s/g, '').toUpperCase() === b.replace(/\s/g, '').toUpperCase()
+
+/**
+ * The entries (by index) already stored from a file of another format. Their fingerprints
+ * differ, since a CSV names no own account and a CAMT file has the bank's reference. Same day,
+ * amount and purpose, and no IBAN against it; each stored booking stands for one entry, so two
+ * equal transfers stay two. Purposes the formats word differently are not recognized: a booking
+ * shown twice can be ignored, a dropped one would be lost.
+ */
+export function storedFromOtherFormat(
+  entries: StatementEntry[],
+  fingerprints: string[],
+  fileName: string,
+  stored: StoredBooking[]
+): Set<number> {
+  const format = formatOf(fileName)
+  const own = new Set(stored.map((row) => row.fingerprint))
+  const free = stored.filter((row) => formatOf(row.source_file_name) !== format)
+  const known = new Set<number>()
+  entries.forEach((entry, index) => {
+    if (own.has(fingerprints[index])) return
+    const purpose = compact(entry.purpose)
+    const at = free.findIndex(
+      (row) =>
+        row.booking_date === entry.bookingDate &&
+        row.amount_cents === entry.amountCents &&
+        row.currency === entry.currency &&
+        purpose !== '' &&
+        compact(row.purpose) === purpose &&
+        ibansFit(row.account_iban, entry.accountIban) &&
+        ibansFit(row.counterparty_iban, entry.counterpartyIban)
+    )
+    if (at < 0) return
+    free.splice(at, 1)
+    known.add(index)
+  })
+  return known
+}

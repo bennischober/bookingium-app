@@ -27,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { CostTargetSelect } from '@/components/costs/CostTargetSelect'
 import { ReceiptDialog } from '@/components/receipts/ReceiptDialog'
 import {
   DOMESTIC_RATES,
@@ -80,7 +81,9 @@ const emptyTrip = (): TripFields => {
     exchangeRates: {},
     advanceCents: 0,
     category: 'other',
-    notes: ''
+    notes: '',
+    dealMemoId: null,
+    tour: ''
   }
 }
 
@@ -143,7 +146,9 @@ const fieldsOfTrip = (trip: TripDto): TripFields => ({
   exchangeRates: trip.exchangeRates,
   advanceCents: trip.advanceCents,
   category: trip.category,
-  notes: trip.notes
+  notes: trip.notes,
+  dealMemoId: trip.dealMemoId,
+  tour: trip.tour
 })
 
 export function TripDialog({
@@ -774,6 +779,9 @@ export function TripDialog({
                     ]}
                     searchPlaceholder={t('Firma suchen…')}
                   />
+                </div>
+                <div className="col-span-3">
+                  <CostTargetSelect id="trip-cost-target" value={fields} onChange={set} />
                 </div>
                 <div className="col-span-3">
                   <Label htmlFor="trip-notes" className="mb-1 block">

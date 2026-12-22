@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import {
   ArrowLeft,
   Calendar,
+  ClipboardList,
   MapPin,
   Pencil,
   X,
@@ -45,6 +46,7 @@ import { EVENT_TAB_ALIASES, isEventTab } from '@/components/event-hub/constants'
 import { MoreActions } from '@/components/detail/MoreActions'
 import { TabSection } from '@/components/detail/CompactParts'
 import { confirmDelete } from '@/lib/confirm'
+import { ShowResult } from '@/components/costs/ShowResult'
 import { EventOpenItems } from '@/components/open-items/EventOpenItems'
 import { ProductionActNotice } from '@/components/production/ProductionActNotice'
 import { t } from '../../../main/i18n/translate'
@@ -244,6 +246,16 @@ export function EventHubPage() {
                 </Button>
                 <MoreActions
                   actions={[
+                    {
+                      label: t('Tagesblatt'),
+                      icon: <ClipboardList className="h-3.5 w-3.5" />,
+                      title: t('Ablauf, Adressen, Hotel und Kontakte auf einer Seite'),
+                      onSelect: () =>
+                        void navigate({
+                          to: '/events/$eventId/daysheet/print',
+                          params: { eventId: String(event.id) }
+                        })
+                    },
                     // An act of our own event: offer and duplicate are agency work
                     ...(ownEvent
                       ? []
@@ -383,6 +395,9 @@ export function EventHubPage() {
               </TabSection>
               <TabSection id="section-settlement" title={t('Abrechnung')}>
                 <SettlementTab eventId={event.id} />
+              </TabSection>
+              <TabSection id="section-result" title={t('Ergebnis nach Kosten')}>
+                <ShowResult eventId={event.id} />
               </TabSection>
             </>
           )}

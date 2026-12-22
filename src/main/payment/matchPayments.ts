@@ -32,7 +32,23 @@ export type MatchCandidate = {
   sure: boolean
 }
 
-const STOP_WORDS = new Set(['gmbh', 'mbh', 'ug', 'ag', 'kg', 'ohg', 'gbr', 'e', 'v', 'ev', 'und', 'the', 'band', 'ltd', 'inc'])
+const STOP_WORDS = new Set([
+  'gmbh',
+  'mbh',
+  'ug',
+  'ag',
+  'kg',
+  'ohg',
+  'gbr',
+  'e',
+  'v',
+  'ev',
+  'und',
+  'the',
+  'band',
+  'ltd',
+  'inc'
+])
 
 function nameWords(name: string): string[] {
   return normalizeKey(name)
@@ -43,6 +59,12 @@ function nameWords(name: string): string[] {
 function namesMatch(a: string, b: string): boolean {
   const words = new Set(nameWords(a))
   return nameWords(b).some((word) => words.has(word))
+}
+
+/** Every word of the shorter name is in the other ("Muster Band" and "Muster Band GbR") */
+function sameName(a: string, b: string): boolean {
+  const [short, long] = [nameWords(a), nameWords(b)].sort((x, y) => x.length - y.length)
+  return short.length > 0 && short.every((word) => long.includes(word))
 }
 
 /** The reference as a whole token of the purpose ("RE 2026013," but not "120260131") */
@@ -57,7 +79,8 @@ function referenceIn(purpose: string, reference: string): boolean {
 /**
  * The open items a booking may pay, best first. One is `sure` when its number is in the
  * purpose and the money does not exceed what is open (a partial payment), or when the amount
- * is exactly what is open and IBAN or name fit - and no other item is as good.
+ * is exactly what is open and the IBAN or the whole name fits - and no other item is as good.
+ * One shared word ("Kulturverein") only makes a suggestion.
  */
 export function matchBooking(booking: MatchBooking, items: OpenItem[]): MatchCandidate[] {
   const kind = booking.amountCents > 0 ? 'invoice' : 'receipt'
@@ -71,7 +94,9 @@ export function matchBooking(booking: MatchBooking, items: OpenItem[]): MatchCan
       const ibanHit = iban !== '' && iban === item.partyIban.replace(/\s/g, '').toUpperCase()
       const nameHit = namesMatch(booking.counterpartyName, item.partyName)
       const score = (number ? 4 : 0) + (exact ? 3 : 0) + (ibanHit ? 2 : 0) + (nameHit ? 1 : 0)
-      const strong = (number && amount <= item.openCents) || (exact && (ibanHit || nameHit))
+      const strong =
+        (number && amount <= item.openCents) ||
+        (exact && (ibanHit || sameName(booking.counterpartyName, item.partyName)))
       return { kind: item.kind, id: item.id, score, strong }
     })
     .filter((candidate) => candidate.score >= 3)

@@ -81,11 +81,11 @@ export class TripRepository {
     return db
       .select({
         receipt: schema.receipt,
-        sent: sql<number>`EXISTS (SELECT 1 FROM ${schema.datev_transfer}
-          WHERE ${schema.datev_transfer.receipt_id} = ${schema.receipt.id}
-          AND ${schema.datev_transfer.status} = 'sent')`,
-        any: sql<number>`EXISTS (SELECT 1 FROM ${schema.datev_transfer}
-          WHERE ${schema.datev_transfer.receipt_id} = ${schema.receipt.id})`
+        // Names written out: drizzle drops the table of a column in a select from one table
+        sent: sql<number>`EXISTS (SELECT 1 FROM "datev_transfer" "dt"
+          WHERE "dt"."receipt_id" = "receipt"."id" AND "dt"."status" = 'sent')`,
+        any: sql<number>`EXISTS (SELECT 1 FROM "datev_transfer" "dt"
+          WHERE "dt"."receipt_id" = "receipt"."id")`
       })
       .from(schema.receipt)
       .where(and(eq(schema.receipt.trip_id, tripId), eq(schema.receipt.trip_report, true)))

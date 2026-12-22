@@ -14,6 +14,7 @@ import type { InvoiceListInput } from '../api/schemas/invoice.schema'
 import { toCents } from '../einvoice/amounts'
 import { isSmallBusiness, smallBusinessNote } from '../einvoice/legal'
 import type { Tx } from './tx'
+import { invoicePaidCents } from './BankStatementRepository'
 import { createCancellationTx } from './invoice/cancellation'
 import { listEmails, listStatusChanges, logStatusTx } from './invoice/history'
 import {
@@ -226,6 +227,12 @@ export class InvoiceRepository {
     const [links] = withCancellationLinks(db, [row.invoice])
     return {
       ...links,
+      paid_cents:
+        db
+          .select({ cents: invoicePaidCents })
+          .from(schema.invoice)
+          .where(eq(schema.invoice.id, id))
+          .get()?.cents ?? 0,
       company: row.company,
       dealMemo: row.deal_memo,
       venueName: row.venue?.name ?? null,
@@ -491,7 +498,10 @@ export class InvoiceRepository {
       }
 
       tx.update(schema.invoice).set(values).where(eq(schema.invoice.id, id)).run()
-      if (status !== existing.status) logStatusTx(tx, id, status)
+      if (status !== existing.status) {
+        logStatusTx(tx, id, status)
+        this.setDepositPaidTx(tx, id, existing.status, status)
+      }
       if (
         status === 'cancelled' &&
         existing.kind === 'invoice' &&
@@ -501,6 +511,25 @@ export class InvoiceRepository {
       }
       return this.loadInvoiceWithRelationsTx(tx, id)
     })
+  }
+
+  /** The prepayment billed with this invoice is paid with it, and open again when it is */
+  private setDepositPaidTx(tx: Tx, id: number, from: string, to: InvoiceStatus) {
+    if (to !== 'paid' && from !== 'paid') return
+    // Paid through a bank booking: on its day
+    const booked = tx
+      .select({ day: sql<string | null>`max(${schema.bank_transaction.booking_date})` })
+      .from(schema.payment_allocation)
+      .innerJoin(
+        schema.bank_transaction,
+        eq(schema.bank_transaction.id, schema.payment_allocation.transaction_id)
+      )
+      .where(eq(schema.payment_allocation.invoice_id, id))
+      .get()?.day
+    tx.update(schema.deal_memo_deposit)
+      .set({ paid_at: to === 'paid' ? (booked ?? localIsoDate()) : null })
+      .where(eq(schema.deal_memo_deposit.invoice_id, id))
+      .run()
   }
 
   async delete(id: number) {
@@ -524,6 +553,38 @@ export class InvoiceRepository {
         eq(schema.invoice.company_id, companyId),
         eq(schema.invoice_party_snapshot.source_company_id, companyId)
       )
+    )
+  }
+
+  /** When a customer's invoices were due and paid (bank booking, else the day marked paid) */
+  paymentDates(companyId: number) {
+    return (
+      db
+        .select({
+          dueDate: schema.invoice.due_date,
+          paidOn: sql<string | null>`CASE WHEN "invoice"."status" = 'paid' THEN coalesce(
+          (SELECT max("bt"."booking_date") FROM "payment_allocation" "pa"
+            JOIN "bank_transaction" "bt" ON "bt"."id" = "pa"."transaction_id"
+            WHERE "pa"."invoice_id" = "invoice"."id"),
+          (SELECT max(date("sc"."created_at", 'localtime')) FROM "invoice_status_change" "sc"
+            WHERE "sc"."invoice_id" = "invoice"."id" AND "sc"."status" = 'paid')) END`,
+          status: schema.invoice.status
+        })
+        .from(schema.invoice)
+        .innerJoin(
+          schema.invoice_party_snapshot,
+          eq(schema.invoice_party_snapshot.id, schema.invoice.recipient_snapshot_id)
+        )
+        .where(
+          and(
+            eq(schema.invoice_party_snapshot.source_company_id, companyId),
+            eq(schema.invoice.kind, 'invoice'),
+            inArray(schema.invoice.status, ['issued', 'overdue', 'paid'])
+          )
+        )
+        .all()
+        // Paid on an unknown day says nothing about how it pays
+        .filter((row) => row.status !== 'paid' || row.paidOn !== null)
     )
   }
 

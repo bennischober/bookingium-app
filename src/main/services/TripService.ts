@@ -72,7 +72,9 @@ export class TripService {
       exchange_rates: JSON.stringify(fields.exchangeRates),
       advance_cents: fields.advanceCents,
       category: fields.category,
-      notes: fields.notes
+      notes: fields.notes,
+      deal_memo_id: fields.dealMemoId,
+      tour: fields.tour
     }
   }
 
@@ -115,7 +117,9 @@ export class TripService {
       exchangeRates: jsonOf<number>(t.exchange_rates),
       advanceCents: t.advance_cents,
       category: t.category as ReceiptCategory,
-      notes: t.notes
+      notes: t.notes,
+      dealMemoId: t.deal_memo_id,
+      tour: t.tour
     }
   }
 
@@ -286,7 +290,11 @@ export class TripService {
         reference: 'Reisekostenabrechnung',
         notes: '',
         fileName,
-        inDatev: false
+        inDatev: false,
+        // It counts through its trip
+        dealMemoId: null,
+        tour: '',
+        kskCents: null
       },
       pdf,
       null

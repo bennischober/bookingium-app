@@ -127,6 +127,48 @@ describe('open items', () => {
     expect(await kinds(archived)).toEqual([])
   })
 
+  it('keeps what the show needs after a deposit or the management fee is paid', async () => {
+    const billed = (dealMemoId: number, status: string, netCents: number): number => {
+      const company = db.select().from(schema.company).limit(1).get()!
+      return db
+        .insert(schema.invoice)
+        .values({
+          company_id: company.id,
+          deal_memo_id: dealMemoId,
+          status,
+          subtotal_net_cents: netCents,
+          total_gross_cents: Math.round(netCents * 1.19)
+        })
+        .returning()
+        .get().id
+    }
+    // Vorkasse paid: contract and hotel stay open, the paid fee settles only the contract
+    const soon = event({
+      status: 'confirmed',
+      date: '2026-11-25',
+      contract_sent_at: '2026-11-01',
+      guarantee_cents: 200000
+    })
+    db.insert(schema.deal_memo_deposit)
+      .values({ deal_memo_id: soon, amount_cents: 100000, position: 1, paid_at: '2026-11-05' })
+      .run()
+    billed(soon, 'paid', 100000)
+    expect(await kinds(soon)).toEqual(expect.arrayContaining(['contract', 'hotel']))
+    billed(soon, 'paid', 100000)
+    expect(await kinds(soon)).toContain('hotel')
+    expect(await kinds(soon)).not.toContain('contract')
+
+    // The management fee is no invoice for the show
+    const past = event({ status: 'confirmed', date: '2026-11-10' })
+    const fee = billed(past, 'issued', 20000)
+    db.insert(schema.event_settlement)
+      .values({ deal_memo_id: past, data: '{}', fee_invoice_id: fee })
+      .run()
+    expect(await kinds(past)).toContain('invoice')
+    billed(past, 'issued', 150000)
+    expect(await kinds(past)).not.toContain('invoice')
+  })
+
   it('orders all open points oldest first', async () => {
     const late = event({ contract_sent_at: '2026-11-05' })
     const early = event({ contract_sent_at: '2026-10-05' })

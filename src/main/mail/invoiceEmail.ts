@@ -8,6 +8,7 @@ import type { InvoicePrintDto } from '../api/schemas/invoice.schema'
 import type { EmailTemplate } from '../api/schemas/settings.schema'
 import type { ComposeDraft } from './composeWindow'
 import { formatMoney as formatAmount } from '../invoice/money'
+import { roundMoney } from '../einvoice/amounts'
 
 export type Lang = 'de' | 'en'
 
@@ -76,11 +77,19 @@ export function recipientEmailOf(data: InvoicePrintDto): string {
   return (recipient?.contactEmail || recipient?.email || '').trim()
 }
 
+/** What is still to be paid: the total less the payments assigned from bank statements */
+function openAmount(invoice: InvoicePrintDto['invoice']): number {
+  return Math.max(0, roundMoney(invoice.totalGrossAmount - (invoice.paidAmount ?? 0)))
+}
+
 /** The Mahnung's sentence on fee, interest and the total now owed; '' when it adds nothing */
 function dunningCosts(data: InvoicePrintDto, lang: Lang, now: Date, terms: DunningTerms): string {
   const { invoice } = data
   const days = daysOverdue(invoice.dueDate, now)
-  const interest = defaultInterest(invoice.totalGrossAmount, terms.interestRate, days)
+  // shortcut: interest on what is open now for the whole time, not on the larger sum before a
+  // partial payment (never too much); needs the payment dates to be exact
+  const open = openAmount(invoice)
+  const interest = defaultInterest(open, terms.interestRate, days)
   if (terms.fee <= 0 && interest <= 0) return ''
   const money = (value: number) => formatMoney(value, invoice.currency, lang)
   const rate = terms.interestRate.toLocaleString(lang === 'en' ? 'en-GB' : 'de-DE')
@@ -99,7 +108,7 @@ function dunningCosts(data: InvoicePrintDto, lang: Lang, now: Date, terms: Dunni
             : ''
         ]
   const what = parts.filter(Boolean).join(lang === 'en' ? ' and ' : ' und ')
-  const total = money(invoice.totalGrossAmount + terms.fee + interest)
+  const total = money(open + terms.fee + interest)
   return lang === 'en'
     ? `In addition, we charge ${what}, bringing the total now due to ${total}.`
     : `Hinzu kommen ${what}. Damit sind jetzt insgesamt ${total} fällig.`
@@ -113,6 +122,16 @@ export function invoiceEmailValues(
 ): Record<InvoiceEmailPlaceholder, string> {
   const { invoice, issuer, recipient } = data
   const cancellation = invoice.kind === 'cancellation'
+  const money = (value: number) => formatMoney(value, invoice.currency, lang)
+  const open = openAmount(invoice)
+  const total = money(invoice.totalGrossAmount)
+  // A partly paid invoice says so wherever the amount stands, also in templates the user wrote
+  const amount =
+    (invoice.paidAmount ?? 0) > 0 && open > 0
+      ? lang === 'en'
+        ? `${total} (${money(open)} still open)`
+        : `${total} (davon noch offen: ${money(open)})`
+      : total
   return {
     Dokument:
       lang === 'en'
@@ -125,7 +144,7 @@ export function invoiceEmailValues(
     Rechnungsnummer: invoice.invoiceNumber === null ? '' : String(invoice.invoiceNumber),
     Rechnungsdatum: formatDate(invoice.issueDate),
     Fällig: formatDate(invoice.dueDate),
-    Betrag: formatMoney(invoice.totalGrossAmount, invoice.currency, lang),
+    Betrag: amount,
     Band: data.managementShare?.bandName || data.bandName || '',
     Empfänger: recipient?.legalName || invoice.recipientName,
     Absender: issuer?.contactName || issuer?.legalName || invoice.companyName,

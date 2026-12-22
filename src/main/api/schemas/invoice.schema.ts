@@ -403,6 +403,23 @@ export const CreateInvoiceForDealMemoInput = CreateInvoiceInput.extend({
 
 export type CreateInvoiceForDealMemoInput = z.infer<typeof CreateInvoiceForDealMemoInput>
 
+/** What of an event can be billed: a prepayment, the (rest of the) fee, or its settlement */
+export const EventInvoiceOfferDto = z.object({
+  source: z.enum(['deposit', 'fee', 'settlement']),
+  depositId: z.number().nullable(),
+  position: z.number().nullable(),
+  currency: z.string(),
+  netAmount: z.number()
+})
+export type EventInvoiceOfferDto = z.infer<typeof EventInvoiceOfferDto>
+
+export const CreateInvoiceFromEventInput = z.object({
+  eventId: z.number().int().positive(),
+  source: EventInvoiceOfferDto.shape.source,
+  depositId: z.number().int().positive().nullable()
+})
+export type CreateInvoiceFromEventInput = z.infer<typeof CreateInvoiceFromEventInput>
+
 export const UpdateInvoiceInput = z.object({
   id: z.number(),
   dealMemoId: z.number().nullable().optional(),

@@ -1,7 +1,10 @@
 import { inject, injectable } from 'tsyringe'
 import { InvoiceRepository } from '../repositories/InvoiceRepository'
+import { EventInvoiceRepository } from '../repositories/EventInvoiceRepository'
 import { InvoiceEmailRepository } from '../repositories/InvoiceEmailRepository'
 import { InvoiceSettingsRepository } from '../repositories/InvoiceSettingsRepository'
+import { paymentBehaviour } from '../payment/paymentBehaviour'
+import { localIsoDate } from '../utils/localDate'
 import { scheduleFollowUpCalendarUpdate } from './CalendarFeedService'
 import {
   canChangeInvoiceStatus,
@@ -9,6 +12,7 @@ import {
   isInvoiceLocked,
   type CreateInvoiceInput,
   type CreateInvoiceForDealMemoInput,
+  type CreateInvoiceFromEventInput,
   type InvoiceEmailKind,
   type InvoiceKind,
   type InvoiceStatus,
@@ -31,7 +35,8 @@ export class InvoiceService {
   constructor(
     @inject(InvoiceRepository) private invoiceRepository: InvoiceRepository,
     @inject(InvoiceEmailRepository) private invoiceEmailRepository: InvoiceEmailRepository,
-    @inject(InvoiceSettingsRepository) private invoiceSettingsRepository: InvoiceSettingsRepository
+    @inject(InvoiceSettingsRepository) private invoiceSettingsRepository: InvoiceSettingsRepository,
+    @inject(EventInvoiceRepository) private eventInvoices: EventInvoiceRepository
   ) {}
 
   async getAllInvoicesPaginated(pagination: InvoiceListInput) {
@@ -54,6 +59,11 @@ export class InvoiceService {
     return await this.invoiceRepository.listByCompany(companyId)
   }
 
+  /** How a customer paid our invoices: days late on average, and what is overdue */
+  paymentBehaviour(companyId: number) {
+    return paymentBehaviour(this.invoiceRepository.paymentDates(companyId), localIsoDate())
+  }
+
   async listInvoicesByBand(bandId: number) {
     return await this.invoiceRepository.listByBand(bandId)
   }
@@ -71,6 +81,16 @@ export class InvoiceService {
 
   async createInvoiceForDealMemo(input: CreateInvoiceForDealMemoInput) {
     return await this.createInvoice(input)
+  }
+
+  /** What of the event can be billed now, with its amounts */
+  eventInvoiceOffers(eventId: number) {
+    return this.eventInvoices.offers(eventId)
+  }
+
+  /** A draft over one of the offers */
+  createFromEvent({ eventId, source, depositId }: CreateInvoiceFromEventInput) {
+    return this.eventInvoices.create(eventId, source, depositId)
   }
 
   /** Edits a draft; issuing it via `status` assigns its number */

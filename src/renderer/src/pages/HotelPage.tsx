@@ -102,7 +102,7 @@ export default function HotelPage() {
     <div className="flex h-full min-h-0 w-full flex-col p-6">
       <ListPageHeader
         title={t('Hotels')}
-        description={t('Unterkünfte für Tours und Events verwalten.')}
+        description={t('Unterkünfte für Touren und Events verwalten.')}
       />
 
       <DataTable

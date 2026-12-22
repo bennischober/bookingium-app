@@ -1,5 +1,5 @@
 import { injectable, inject } from 'tsyringe'
-import { and, asc, eq, gte, isNotNull, isNull, lt, lte, ne, notExists, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, isNotNull, isNull, lt, lte, ne, not, sql, type SQL } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
 import { notArchived } from '../repositories/archiveFilter'
@@ -46,13 +46,32 @@ const HOME_COUNTRY = 'DE'
 export const TICKET_REPORT_DAYS = 14
 
 /**
+ * The show's fee is billed by invoices in one of `statuses` (literals, not input). The management
+ * fee to the band does not count, nor does an invoice over one of the event's deposits, unless the
+ * invoices together reach the guarantee.
+ */
+function showBilled(statuses: string): SQL {
+  const invoices = `from "invoice" "i" where "i"."deal_memo_id" = "deal_memo"."id"
+    and "i"."kind" = 'invoice' and "i"."status" in (${statuses})
+    and not exists (select 1 from "event_settlement" "s" where "s"."fee_invoice_id" = "i"."id")`
+  return sql.raw(`(exists (select 1 ${invoices}
+      and not exists (select 1 from "deal_memo_deposit" "d"
+        where "d"."deal_memo_id" = "deal_memo"."id" and "d"."amount_cents" > 0
+          and ("d"."invoice_id" = "i"."id" or ("d"."invoice_id" is null
+            and "d"."amount_cents" in ("i"."subtotal_net_cents", "i"."total_gross_cents")))))
+    or (coalesce("deal_memo"."guarantee_cents", 0) > 0 and "deal_memo"."guarantee_cents" <=
+      (select coalesce(sum("i"."subtotal_net_cents"), 0) ${invoices})))`)
+}
+
+/**
  * #201: the "Offene Punkte" of the dashboard and of each event page, computed from the data
- * the app already holds. An event counts until its final invoice is paid: an event with a paid
- * invoice, a cancelled and an archived event have no open points.
+ * the app already holds. A cancelled and an archived event have no open points. Once the show's
+ * fee is paid (showBilled), contract, deposits, invoice and option are settled; what the show
+ * itself needs (hotel, advancing, tickets, papers) stays open until it is over.
  *
  * - contract: sent, but not back signed
  * - deposit: unpaid and due (a deposit without a due date is due once the contract is back)
- * - invoice: a confirmed show is over and no invoice for it has been issued
+ * - invoice: a confirmed show is over and its fee is not billed (showBilled)
  * - hotel: a confirmed show within the next `openItemsHotelDays` days has no hotel
  * - papers: a confirmed show abroad within PAPERS_DAYS; none when its tour lists papers and all
  *   of them are done (tour_paper), so a tour abroad is ticked once, not show by show
@@ -70,24 +89,14 @@ export class OpenItemsService {
     const invoice = schema.invoice
     const hotelHorizon = addDays(today, this.settings.get().openItemsHotelDays)
 
-    const paidInvoice = db
-      .select({ one: sql`1` })
-      .from(invoice)
-      .where(
-        and(
-          eq(invoice.deal_memo_id, memo.id),
-          eq(invoice.kind, 'invoice'),
-          eq(invoice.status, 'paid')
-        )
-      )
     const working = and(
       notArchived(),
       ne(memo.status, 'cancelled'),
-      notExists(paidInvoice),
       // An act of an own event has the promoter's checklist on the event page instead
       isNull(memo.production_id),
       eventId === undefined ? undefined : eq(memo.id, eventId)
     )
+    const unpaid = and(working, not(showBilled("'paid'")))
     const base = {
       eventId: memo.id,
       eventName: memo.name,
@@ -113,7 +122,7 @@ export class OpenItemsService {
           .select({ ...base, date: memo.contract_sent_at })
           .from(memo)
           .leftJoin(schema.band, eq(memo.band_id, schema.band.id))
-          .where(and(working, isNotNull(memo.contract_sent_at), isNull(memo.contract_returned_at))),
+          .where(and(unpaid, isNotNull(memo.contract_sent_at), isNull(memo.contract_returned_at))),
         db
           .select({
             ...base,
@@ -126,7 +135,7 @@ export class OpenItemsService {
           .leftJoin(schema.band, eq(memo.band_id, schema.band.id))
           .where(
             and(
-              working,
+              unpaid,
               isNull(schema.deal_memo_deposit.paid_at),
               sql`coalesce(${schema.deal_memo_deposit.due_date}, ${memo.contract_returned_at}) <= ${today}`
             )
@@ -135,14 +144,20 @@ export class OpenItemsService {
         db
           .select({
             ...base,
-            issued: sql<number>`(select count(*) from ${invoice} where ${invoice.deal_memo_id} = ${memo.id}
-            and ${invoice.kind} = 'invoice' and ${invoice.status} in ('issued', 'overdue', 'paid'))`,
             drafts: sql<number>`(select count(*) from ${invoice} where ${invoice.deal_memo_id} = ${memo.id}
-            and ${invoice.kind} = 'invoice' and ${invoice.status} = 'draft')`
+            and ${invoice.kind} = 'invoice' and ${invoice.status} = 'draft'
+            and not exists (select 1 from "event_settlement" "s" where "s"."fee_invoice_id" = ${invoice.id}))`
           })
           .from(memo)
           .leftJoin(schema.band, eq(memo.band_id, schema.band.id))
-          .where(and(working, eq(memo.status, 'confirmed'), lt(memo.date, today))),
+          .where(
+            and(
+              working,
+              eq(memo.status, 'confirmed'),
+              lt(memo.date, today),
+              not(showBilled("'issued', 'overdue', 'paid'"))
+            )
+          ),
         db
           .select(base)
           .from(memo)
@@ -194,7 +209,7 @@ export class OpenItemsService {
           .leftJoin(schema.band, eq(memo.band_id, schema.band.id))
           .where(
             and(
-              working,
+              unpaid,
               eq(memo.status, 'pending'),
               isNotNull(memo.option_until),
               lte(memo.option_until, addDays(today, OPTION_WARN_DAYS))
@@ -249,11 +264,9 @@ export class OpenItemsService {
           depositAmount: fromCents(row.amountCents)
         })
       ),
-      ...shows
-        .filter((row) => Number(row.issued) === 0)
-        .map((row) =>
-          item('invoice', row, row.eventDate, { hasDraftInvoice: Number(row.drafts) > 0 })
-        ),
+      ...shows.map((row) =>
+        item('invoice', row, row.eventDate, { hasDraftInvoice: Number(row.drafts) > 0 })
+      ),
       ...hotels.map((row) => item('hotel', row, row.eventDate)),
       ...advancing.map((row) =>
         item('advancing', row, row.eventDate, {

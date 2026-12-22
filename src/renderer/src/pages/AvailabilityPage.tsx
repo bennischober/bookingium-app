@@ -128,7 +128,7 @@ export default function AvailabilityPage() {
                   key={day}
                   scope="col"
                   className={cn(
-                    'w-8 min-w-8 border-b px-0 py-1 text-center font-normal tabular-nums',
+                    'w-7 min-w-7 border-b px-0 py-1 text-center font-normal tabular-nums',
                     isWeekend(day) && 'bg-muted/60',
                     day === today && 'font-semibold text-primary'
                   )}

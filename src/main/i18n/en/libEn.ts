@@ -183,5 +183,17 @@ export const libEn: Record<string, string> = {
   'Auslandspapiere: Eine bestätigte Show im Ausland erinnert sechs Wochen vorher an A1, Visum und Carnet. Auf der Tour-Seite hakst du die Papiere einmal für die ganze Tour ab statt bei jeder Show.':
     'Papers abroad: a confirmed show abroad reminds you of A1, visa and carnet six weeks ahead. On the tour page you tick the papers once for the whole tour instead of show by show.',
   'Wetter: Etwa neun Tage vor einer Show zeigt die Übersicht des Events die Vorhersage für den Showtag (Daten: Deutscher Wetterdienst).':
-    'Weather: about nine days before a show, the event overview shows the forecast for the show day (data: Deutscher Wetterdienst).'
+    'Weather: about nine days before a show, the event overview shows the forecast for the show day (data: Deutscher Wetterdienst).',
+  'Rechnung aus dem Event: „Rechnung erstellen“ im Geld-Tab bietet Gage, jede Vorkasse und die Abrechnung mit Betrag an. Ist die Vorkasse-Rechnung bezahlt, gilt auch die Vorkasse als bezahlt.':
+    "Invoice from the event: “Create invoice” in the Money tab offers the fee, each deposit and the settlement with its amount. Once the deposit's invoice is paid, the deposit counts as paid too.",
+  'Ergebnis nach Kosten: Show und Tour zeigen, was nach Provisionen, Reisen und Belegen übrig bleibt. Belege und Reisen ordnest du über „Kosten für“ zu.':
+    'Result after costs: show and tour say what is left after commissions, trips and receipts. Assign receipts and trips with “Cost of”.',
+  'Tagesblatt (im Event unter „…“): Ablauf, Adressen, Hotel, Kontakte und Wetter zum Drucken, als PDF oder per Mail an die Band, auf Deutsch oder Englisch.':
+    'Day sheet (in the event under “…”): schedule, addresses, hotel, contacts and weather to print, save as PDF or email to the band, in German or English.',
+  'Zahlungsverhalten: Bei der Firma, im Event und beim Anlegen eines Events steht, wie pünktlich sie zahlt, z. B. „zahlt im Schnitt 18 Tage zu spät“.':
+    'Payment behaviour: the company, the event and the new-event dialog say how punctually a company pays, e.g. “pays 18 days late on average”.',
+  'KSK-Jahresliste (in der Auswertung): Honorare eines Jahres für die Meldung bis 31. März, mit CSV-Export. Das Honorar trägst du beim Beleg ein, Acts eigener Events kommen von selbst dazu.':
+    "KSK list (in the report): a year's fees for the report due 31 March, with CSV export. Enter the fee on the receipt; acts of your own events are added by themselves.",
+  'Kontoauszüge korrigiert: Eine Buchung konnte doppelt zugeordnet werden. Bitte sieh deine bisherigen Zuordnungen einmal durch.':
+    'Bank statements corrected: a booking could be assigned twice. Please look through your assignments once.'
 }

@@ -300,8 +300,7 @@ export function resolveInvoiceCompanyId(
   if (input.dealMemoId) {
     const memoRows = tx
       .select({
-        invoiceCompanyId: schema.deal_memo.invoice_company_id,
-        loProCompanyId: schema.deal_memo.lopro_company_id
+        invoiceCompanyId: schema.deal_memo.invoice_company_id
       })
       .from(schema.deal_memo)
       .where(eq(schema.deal_memo.id, input.dealMemoId))
@@ -311,10 +310,6 @@ export function resolveInvoiceCompanyId(
     if (memoRows.length > 0) {
       if (memoRows[0].invoiceCompanyId) {
         return memoRows[0].invoiceCompanyId
-      }
-
-      if (memoRows[0].loProCompanyId) {
-        return memoRows[0].loProCompanyId
       }
     }
   }

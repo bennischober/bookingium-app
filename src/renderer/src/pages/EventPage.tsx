@@ -39,7 +39,7 @@ import { keepShownRows } from '@/lib/rowSelection'
 import { isPastEvent, PAST_EVENT_ROW_CLASS } from '@/components/event-list/pastEvent'
 import { STATUS_LABELS, STATUS_STYLES, statusText } from '@/components/event-hub/constants'
 import { DealMemoStatus } from '../../../main/api/schemas/deal_memo.schema'
-import { t, uiLocale } from '../../../main/i18n/translate'
+import { t } from '../../../main/i18n/translate'
 
 const ALL_TOURS = '__all__'
 const ALL_STATUSES = 'all'
@@ -165,11 +165,7 @@ export function EventPage() {
       cell: (info) => {
         const val = info.getValue() as string
         if (!val) return '-'
-        return new Date(val).toLocaleDateString(uiLocale(), {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric'
-        })
+        return formatShortDate(val)
       }
     },
     {
@@ -236,7 +232,7 @@ export function EventPage() {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col p-6">
-      <ListPageHeader title={t('Events')} description={t('Shows, Tours und Deal Memos verwalten.')}>
+      <ListPageHeader title={t('Events')} description={t('Shows, Touren und Angebote verwalten.')}>
         {/* #103: shows other agencies booked - read-only, imported from their export */}
         <Button variant="outline" onClick={() => setView(view === 'agency' ? 'list' : 'agency')}>
           <Building2 className="h-4 w-4" />{' '}

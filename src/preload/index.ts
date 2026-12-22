@@ -62,6 +62,9 @@ const api = {
     lang: 'de' | 'en'
   ) => ipcRenderer.invoke('contract:email', { contract, id, fileName, lang }),
 
+  /** The day sheet's PDF to the band members, in the compose window */
+  sendDaysheetEmail: (eventId: number, fileName: string, lang: 'de' | 'en') =>
+    ipcRenderer.invoke('daysheet:email', { eventId, fileName, lang }),
   /** #235: the advancing mail of a show in the compose window */
   sendAdvancingEmail: (eventId: number) => ipcRenderer.invoke('advancing:email', { eventId }),
 

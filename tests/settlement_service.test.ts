@@ -107,6 +107,30 @@ describe('settlement service', () => {
     expect(() => settlements.createFeeInvoice(event.id)).toThrow(/schon erstellt/)
   })
 
+  it('bills the fee without VAT for a small business and at 20 % from Austria', async () => {
+    const small = await setup()
+    db.update(schema.company)
+      .set({ vat_regime: 'small_business' })
+      .where(eq(schema.company.id, small.management.id))
+      .run()
+    settlements.save({ eventId: small.event.id, input: show, sourceFileName: '' })
+    expect(settlements.get(small.event.id).contract).toMatchObject({ vatRate: 0 })
+    const invoice = await invoices.getInvoiceById(settlements.createFeeInvoice(small.event.id))
+    expect(invoice).toMatchObject({ subtotal_net_cents: 53824, total_gross_cents: 53824 })
+
+    const austria = await setup()
+    const address = db
+      .insert(schema.address)
+      .values({ country_code: 'AT' })
+      .returning({ id: schema.address.id })
+      .get()
+    db.update(schema.company)
+      .set({ address_id: address.id })
+      .where(eq(schema.company.id, austria.management.id))
+      .run()
+    expect(settlements.get(austria.event.id).contract).toMatchObject({ vatRate: 20 })
+  })
+
   it('bills a settlement in pounds in euros, at the entered rate, and says so on the line', async () => {
     const { event } = await setup()
     const pounds: SettlementInput = { ...show, currency: 'GBP' }

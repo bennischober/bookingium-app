@@ -11,5 +11,6 @@ const service = container.resolve(ReportService)
 
 export const reportRouter = t.router({
   year: adminProcedure.input(YearReportInput).query(({ input }) => service.year(input.year)),
+  ksk: adminProcedure.input(YearReportInput).query(({ input }) => service.ksk(input.year)),
   years: adminProcedure.query(() => service.years())
 })

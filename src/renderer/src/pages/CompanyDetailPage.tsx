@@ -10,6 +10,8 @@ import { LabelReleasesTable } from '@/components/release/LabelReleasesTable'
 import { FormSheet } from '@/components/form-sheet'
 import { CompanyForm } from '@/components/forms/CompanyForm'
 import { useFormSheet } from '@/hooks/useFormSheet'
+import { PaymentBehaviour } from '@/components/company/PaymentBehaviour'
+import { usePaymentBehaviour } from '@/hooks/usePaymentBehaviour'
 import { MembersPanel } from '@/components/MembersSheet'
 import { COMPANY_TAB_ALIASES, isCompanyTab } from '@/components/company/constants'
 import { addressBlock, contactFacts } from '@/components/detail/facts'
@@ -35,6 +37,7 @@ import { t } from '../../../main/i18n/translate'
 function OverviewTab({ company }: { company: CompanyDto }) {
   const navigate = useNavigate()
   const { contact, bank } = company
+  const behaviour = usePaymentBehaviour(company.id)
   const persons = trpcReact.person.getListItems.useQuery(undefined, {
     enabled: company.invoiceContactPersonId !== null
   })
@@ -89,6 +92,7 @@ function OverviewTab({ company }: { company: CompanyDto }) {
           {
             title: t('Rechnungen'),
             facts: [
+              [t('Zahlungsverhalten'), behaviour && <PaymentBehaviour companyId={company.id} />],
               [t('Standardfirma'), company.isDefaultForInvoicing && t('Ja, für eigene Rechnungen')],
               [
                 t('Ansprechpartner'),

@@ -67,6 +67,9 @@ export const ReceiptDto = z.object({
   tripId: z.number().nullable(),
   /** The report of a trip itself */
   tripReport: z.boolean(),
+  dealMemoId: z.number().nullable(),
+  tour: z.string(),
+  kskCents: z.number().nullable(),
   datev: ReceiptDatevState,
   /** When it went to DATEV (UTC timestamp), null if not yet */
   datevSentAt: z.string().nullable(),
@@ -108,7 +111,12 @@ export const ReceiptFields = z.object({
   /** The name DATEV shows; ".pdf" is added when missing */
   fileName: z.string().trim().min(1, 'Dateiname ist erforderlich'),
   /** #246: "Schon direkt in DATEV hochgeladen" */
-  inDatev: z.boolean().default(false)
+  inDatev: z.boolean().default(false),
+  /** What it is a cost of (Ergebnis): one show, or a whole tour by its name */
+  dealMemoId: z.number().int().positive().nullable().default(null),
+  tour: z.string().trim().default(''),
+  /** Of it, the fee to a self-employed artist, net in euro cents (KSK report) */
+  kskCents: z.number().int().positive().nullable().default(null)
 })
 export type ReceiptFields = z.infer<typeof ReceiptFields>
 

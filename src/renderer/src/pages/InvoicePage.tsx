@@ -54,6 +54,15 @@ type DueFilter = 'open' | 'overdue' | typeof ALL_DUE
 const isDueFilter = (value: string): value is DueFilter =>
   value === 'open' || value === 'overdue' || value === ALL_DUE
 
+/** A name on one line, cut off with its full text as tooltip, so the amount stays in view */
+function OneLine({ text }: { text: string | null | undefined }) {
+  return (
+    <span className="block max-w-44 truncate" title={text ?? undefined}>
+      {text || '-'}
+    </span>
+  )
+}
+
 export default function InvoicePage() {
   const { sorting, setSorting, sortInput } = useListSorting('invoices', {
     id: 'issueDate',
@@ -128,27 +137,24 @@ export default function InvoicePage() {
       cell: ({ row }) => invoiceNumberLabel(row.original.invoiceNumber)
     },
     {
-      accessorKey: 'companyName',
-      header: t('Rechnungssteller')
+      accessorKey: 'issueDate',
+      header: t('Datum'),
+      cell: ({ row }) => formatShortDate(row.original.issueDate)
     },
     {
       accessorKey: 'recipientName',
-      header: t('Rechnungsempfänger')
-    },
-    {
-      accessorKey: 'periodLabel',
-      header: t('Zeitraum'),
-      cell: ({ row }) => row.original.periodLabel || '-'
+      header: t('Rechnungsempfänger'),
+      cell: ({ row }) => <OneLine text={row.original.recipientName} />
     },
     {
       accessorKey: 'dealMemoName',
       header: t('Event'),
-      cell: ({ row }) => row.original.dealMemoName ?? '-'
+      cell: ({ row }) => <OneLine text={row.original.dealMemoName} />
     },
     {
-      accessorKey: 'issueDate',
-      header: t('Datum'),
-      cell: ({ row }) => formatShortDate(row.original.issueDate)
+      accessorKey: 'totalAmount',
+      header: t('Betrag'),
+      cell: ({ row }) => formatMoney(row.original.totalAmount, row.original.currency)
     },
     {
       accessorKey: 'status',
@@ -180,11 +186,6 @@ export default function InvoicePage() {
       }
     },
     {
-      accessorKey: 'totalAmount',
-      header: t('Betrag'),
-      cell: ({ row }) => formatMoney(row.original.totalAmount, row.original.currency)
-    },
-    {
       id: 'datev',
       header: 'DATEV',
       enableSorting: false,
@@ -195,6 +196,16 @@ export default function InvoicePage() {
         ) : (
           <DatevStateBadge state={row.original.datev} />
         )
+    },
+    {
+      accessorKey: 'companyName',
+      header: t('Rechnungssteller'),
+      cell: ({ row }) => <OneLine text={row.original.companyName} />
+    },
+    {
+      accessorKey: 'periodLabel',
+      header: t('Zeitraum'),
+      cell: ({ row }) => row.original.periodLabel || '-'
     },
     {
       id: 'actions',

@@ -26,6 +26,7 @@ import {
   inheritClause,
   parseOverrideDraft
 } from '@/components/map/radiusDisplay'
+import { usePaymentBehaviour } from '@/hooks/usePaymentBehaviour'
 import { SwappableEntityCard } from './SwappableEntityCard'
 import { EventStatusLine } from './EventStatusLine'
 import { Tip } from '@/components/Tip'
@@ -193,6 +194,8 @@ export function OverviewTab({
     updateMutation.mutate({ id: event.id, loProPersonId })
   }
 
+  const paymentBehaviour = usePaymentBehaviour(event.loProCompanyId)
+
   const handleSwapCompany = (loProCompanyId: number | null) => {
     updateMutation.mutate({ id: event.id, loProCompanyId })
   }
@@ -266,6 +269,7 @@ export function OverviewTab({
             icon={<Building2 className="h-3.5 w-3.5" />}
             title="LoPro-Firma"
             currentName={event.loProCompany?.name ?? null}
+            currentDetail={paymentBehaviour?.text}
             currentId={event.loProCompanyId}
             items={companyItems}
             itemsLoading={companies.isLoading}

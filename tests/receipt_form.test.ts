@@ -16,7 +16,11 @@ const fields: ReceiptFields = {
   supplierName: 'Kiosk',
   reference: '',
   notes: '',
-  fileName: 'Kiosk'
+  fileName: 'Kiosk',
+  inDatev: false,
+  dealMemoId: null,
+  tour: '',
+  kskCents: 95000
 }
 
 describe('receipt form', () => {
@@ -43,6 +47,9 @@ describe('receipt form', () => {
   it('names what is wrong', () => {
     const state = formStateOf(fields)
     expect(fieldsOf({ ...state, amount: 'zwölf' })).toEqual({ error: 'Der Betrag ist keine Zahl' })
+    expect(fieldsOf({ ...state, ksk: '-5' })).toEqual({
+      error: 'Das KSK-Honorar ist kein Betrag'
+    })
     expect(fieldsOf({ ...state, fileName: ' ' })).toEqual({
       error: 'Bitte einen Dateinamen angeben'
     })

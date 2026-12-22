@@ -32,5 +32,12 @@ export const printEn: Record<string, string> = {
   'XRechnung konnte nicht gespeichert werden': 'XRechnung could not be saved',
   'XRechnung gespeichert': 'XRechnung saved',
   'XRechnung (XML)': 'XRechnung (XML)',
-  'In DATEV erstellt': 'Created in DATEV'
+  'In DATEV erstellt': 'Created in DATEV',
+  Tagesblatt: 'Day sheet',
+  'Tagesblatt wird geladen…': 'Loading day sheet…',
+  'Tagesblatt verschickt': 'Day sheet sent',
+  'An die Band mailen': 'Email to the band',
+  'E-Mail konnte nicht vorbereitet werden': 'Email could not be prepared',
+  'Ablauf, Adressen, Hotel und Kontakte auf einer Seite':
+    'Schedule, addresses, hotel and contacts on one page'
 }

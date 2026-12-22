@@ -293,7 +293,8 @@ export class DealMemoRepository {
                 position: index + 1,
                 amount_cents: toCents(deposit.amount),
                 due_date: deposit.dueDate,
-                paid_at: deposit.paidAt ?? null
+                paid_at: deposit.paidAt ?? null,
+                invoice_id: deposit.invoiceId ?? null
               }))
             )
             .run()

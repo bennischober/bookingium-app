@@ -84,6 +84,9 @@ export class ReceiptService {
       reference,
       notes: '',
       inDatev: false,
+      dealMemoId: null,
+      tour: '',
+      kskCents: null,
       fileName: named
         ? suggestReceiptName({
             receiptDate,
@@ -190,7 +193,10 @@ export class ReceiptService {
       supplier_name: fields.supplierName,
       reference: fields.reference,
       notes: fields.notes,
-      in_datev: fields.inDatev ?? false
+      in_datev: fields.inDatev ?? false,
+      ksk_cents: fields.kskCents ?? null,
+      deal_memo_id: fields.dealMemoId,
+      tour: fields.tour
     }
   }
 

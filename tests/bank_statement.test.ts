@@ -193,6 +193,14 @@ describe('matchBooking', () => {
     expect(result).toEqual([{ kind: 'receipt', id: 9, score: 4, sure: true }])
   })
 
+  it('is not sure of one shared word, but of a name with its legal form', () => {
+    const club = { ...booking, counterpartyName: 'Kulturverein Musterstadt' }
+    const [other] = matchBooking(club, [invoice(1, '1', 119000, 'Kulturverein Beispielheim')])
+    expect(other).toMatchObject({ id: 1, sure: false })
+    const [same] = matchBooking(club, [invoice(2, '2', 119000, 'Kulturverein Musterstadt e.V.')])
+    expect(same).toMatchObject({ id: 2, sure: true })
+  })
+
   it('does not count a number inside a longer one', () => {
     expect(
       matchBooking({ ...booking, amountCents: 100, purpose: '120260131' }, [

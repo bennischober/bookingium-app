@@ -152,6 +152,24 @@ describe('trips', () => {
     expect(trips.get(trip.id)!.report).toMatchObject({ receiptId: reportId, datev: 'none' })
   })
 
+  it('shows the report as handed over once it was sent to DATEV', async () => {
+    const trip = trips.create(tripFields())
+    const reportId = await trips.buildReport(trip.id)
+    db.insert(schema.datev_transfer)
+      .values({
+        receipt_id: reportId,
+        status: 'sent',
+        sent_at: '2026-12-03 10:00:00',
+        send_key: 'trip-report',
+        category: 'other',
+        to: 'sonst@duo.example.test',
+        mail_account_id: 'm',
+        file_name: 'Reise.pdf'
+      } as never)
+      .run()
+    expect(trips.get(trip.id)!.report!.datev).toBe('sent')
+  })
+
   it('puts the report, not the trip receipts, on the Dashboard for DATEV', async () => {
     await datev.setUploadEmail({
       companyId: ownId,

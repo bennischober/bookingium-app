@@ -72,7 +72,9 @@ export const SettlementDto = z.object({
       id: z.number(),
       managementCompanyName: z.string(),
       commissionPercent: z.number(),
-      agencyPercent: z.number()
+      agencyPercent: z.number(),
+      /** VAT on the management fee, percent (0 for a small business) */
+      vatRate: z.number()
     })
     .nullable(),
   feeInvoice: z

@@ -24,7 +24,7 @@ test('switches the UI language and keeps it across a restart', async () => {
     // The main pages speak English (one text each, from the page itself, not only the menu)
     const pages: Array<[link: string, text: string, shot: string]> = [
       ['Dashboard', 'Latest invoices', 'dashboard'],
-      ['Events', 'Manage shows, tours and deal memos.', 'events'],
+      ['Events', 'Manage shows, tours and offers.', 'events'],
       ['Invoices', 'Filter invoices…', 'invoices'],
       ['Bands', 'Manage bands and contacts.', 'bands'],
       ['Companies', "Manage your business partners' companies.", 'companies']

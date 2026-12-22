@@ -562,7 +562,11 @@ export const deal_memo_deposit = sqliteTable(
     amount_cents: integer('amount_cents').default(0).notNull(),
     due_date: text('due_date'), // ISO 8601 date
     // #201: when it was paid, null = open; an open one past its due date is an open point
-    paid_at: text('paid_at') // YYYY-MM-DD
+    paid_at: text('paid_at'), // YYYY-MM-DD
+    // The invoice this prepayment is billed with; paying that invoice fills paid_at
+    invoice_id: integer('invoice_id').references((): AnySQLiteColumn => invoice.id, {
+      onDelete: 'set null'
+    })
   },
   (table) => [index('deal_memo_deposit_deal_memo_idx').on(table.deal_memo_id, table.position)]
 )
@@ -843,6 +847,9 @@ export const trip = sqliteTable(
     advance_cents: integer('advance_cents').default(0).notNull(),
     // The DATEV category the report goes to
     category: text('category').default('other').notNull(),
+    // What the costs belong to (Ergebnis): one show, or a whole tour by its name; neither = none
+    deal_memo_id: integer('deal_memo_id').references(() => deal_memo.id, { onDelete: 'set null' }),
+    tour: text('tour').default('').notNull(),
     notes: text('notes').default('').notNull(),
     created_at: text('created_at')
       .default(sql`(datetime('now'))`)
@@ -853,6 +860,7 @@ export const trip = sqliteTable(
   },
   (table) => [
     index('trip_start_idx').on(table.start_at),
+    index('trip_deal_memo_idx').on(table.deal_memo_id),
     oneOf('trip_vehicle_check', 'vehicle', ['car', 'other']),
     oneOf('trip_category_check', 'category', DatevCategory.options)
   ]
@@ -897,6 +905,11 @@ export const receipt = sqliteTable(
     trip_report: integer('trip_report', { mode: 'boolean' }).default(false).notNull(),
     // #246: uploaded to DATEV directly, so it is not offered for a hand-over from here
     in_datev: integer('in_datev', { mode: 'boolean' }).default(false).notNull(),
+    // Of it, the fee to a self-employed artist: net euro cents for the KSK report, null = none
+    ksk_cents: integer('ksk_cents'),
+    // What the costs belong to (Ergebnis): one show, or a whole tour by its name; neither = none
+    deal_memo_id: integer('deal_memo_id').references(() => deal_memo.id, { onDelete: 'set null' }),
+    tour: text('tour').default('').notNull(),
     created_at: text('created_at')
       .default(sql`(datetime('now'))`)
       .notNull(),
@@ -907,6 +920,7 @@ export const receipt = sqliteTable(
   (table) => [
     index('receipt_company_idx').on(table.company_id),
     index('receipt_trip_idx').on(table.trip_id),
+    index('receipt_deal_memo_idx').on(table.deal_memo_id),
     index('receipt_date_idx').on(table.receipt_date),
     index('receipt_supplier_idx').on(table.supplier_company_id),
     oneOf('receipt_category_check', 'category', DatevCategory.options)

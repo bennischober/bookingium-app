@@ -3,6 +3,26 @@ import { t } from '../../../main/i18n/translate'
 
 /** Highlights per minor version ("1.6"); a patch release shows its minor's list */
 export const WHATS_NEW: Record<string, string[]> = {
+  '1.17': [
+    t(
+      'Rechnung aus dem Event: „Rechnung erstellen“ im Geld-Tab bietet Gage, jede Vorkasse und die Abrechnung mit Betrag an. Ist die Vorkasse-Rechnung bezahlt, gilt auch die Vorkasse als bezahlt.'
+    ),
+    t(
+      'Ergebnis nach Kosten: Show und Tour zeigen, was nach Provisionen, Reisen und Belegen übrig bleibt. Belege und Reisen ordnest du über „Kosten für“ zu.'
+    ),
+    t(
+      'Tagesblatt (im Event unter „…“): Ablauf, Adressen, Hotel, Kontakte und Wetter zum Drucken, als PDF oder per Mail an die Band, auf Deutsch oder Englisch.'
+    ),
+    t(
+      'Zahlungsverhalten: Bei der Firma, im Event und beim Anlegen eines Events steht, wie pünktlich sie zahlt, z. B. „zahlt im Schnitt 18 Tage zu spät“.'
+    ),
+    t(
+      'KSK-Jahresliste (in der Auswertung): Honorare eines Jahres für die Meldung bis 31. März, mit CSV-Export. Das Honorar trägst du beim Beleg ein, Acts eigener Events kommen von selbst dazu.'
+    ),
+    t(
+      'Kontoauszüge korrigiert: Eine Buchung konnte doppelt zugeordnet werden. Bitte sieh deine bisherigen Zuordnungen einmal durch.'
+    )
+  ],
   '1.16': [
     t(
       'Belege vom iPhone: HEIC-Fotos werden jetzt angenommen, und große Handyfotos werden vor dem Speichern verkleinert – so bleiben die PDFs für DATEV klein.'

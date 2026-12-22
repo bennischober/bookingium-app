@@ -443,6 +443,49 @@ describe('two computers', { timeout: 60_000 }, () => {
     b2.sqlite.close()
   })
 
+  it('a statement imported and assigned on both computers counts once', async () => {
+    const a = openComputer('a')
+    const b = openComputer('b')
+    const agency = company(a, 'Agentur')
+    const invoice = a.db
+      .insert(schema.invoice)
+      .values({ company_id: agency, invoice_number: 8 })
+      .returning()
+      .get().id
+    await setUp(a)
+    const b2 = await join_(b)
+    await sync(b2, a)
+    const importAndAssign = (c: Computer) =>
+      as(c, () => {
+        const booking = c.db
+          .insert(schema.bank_transaction)
+          .values({ booking_date: '2026-12-01', amount_cents: 100, fingerprint: 'same' })
+          .returning()
+          .get().id
+        c.db
+          .insert(schema.payment_allocation)
+          .values({ transaction_id: booking, invoice_id: invoice, amount_cents: 100 })
+          .run()
+      })
+    importAndAssign(a)
+    importAndAssign(b2)
+    await sync(a, b2, a, b2)
+    for (const c of [a, b2]) {
+      expect(c.sqlite.prepare('SELECT COUNT(*) AS n FROM bank_transaction').get()).toEqual({ n: 1 })
+      expect(
+        c.sqlite
+          .prepare(
+            `SELECT COUNT(*) AS n FROM payment_allocation p
+             JOIN bank_transaction t ON t.id = p.transaction_id`
+          )
+          .get()
+      ).toEqual({ n: 1 })
+      expect(c.sqlite.prepare('SELECT COUNT(*) AS n FROM sync_conflict').get()).toEqual({ n: 0 })
+    }
+    a.sqlite.close()
+    b2.sqlite.close()
+  })
+
   it('documents and logos follow, and so does their removal', async () => {
     const a = openComputer('a')
     const b = openComputer('b')

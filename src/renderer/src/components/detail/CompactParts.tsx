@@ -140,7 +140,8 @@ const TONES = {
  */
 export function StatusLine({ items, large }: { items: StatusItem[]; large?: boolean }) {
   if (items.length === 0) return null
-  const tile = cn('rounded-lg border text-left', large ? 'bg-card px-4 py-3' : 'px-3 py-2')
+  const tile = // flex: a button would center its content, so a tile without a note sat lower than its neighbor
+    cn('flex flex-col rounded-lg border text-left', large ? 'bg-card px-4 py-3' : 'px-3 py-2')
   return (
     <div
       className={cn('grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5', large ? 'gap-3' : 'gap-2')}

@@ -17,7 +17,8 @@ const LEGAL_TEXT = new Set([
   'src/renderer/src/components/contract/ManagementContractDocument.tsx',
   'src/renderer/src/components/contract/PublishingAgreementDocument.tsx',
   'src/renderer/src/components/contract/LabelAgreementDocument.tsx',
-  'src/renderer/src/components/contract/OfferDocument.tsx'
+  'src/renderer/src/components/contract/OfferDocument.tsx',
+  'src/renderer/src/components/daysheet/DaysheetDocument.tsx'
 ])
 
 const WORD = new RegExp(

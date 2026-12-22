@@ -5,8 +5,9 @@ import type { ReceiptDto, ReceiptFields } from '../../../../main/api/schemas/rec
 import { t } from '../../../../main/i18n/translate'
 
 /** The form as typed: amounts and dates are text until saved */
-export type ReceiptFormState = Omit<ReceiptFields, 'amountCents' | 'receiptDate'> & {
+export type ReceiptFormState = Omit<ReceiptFields, 'amountCents' | 'kskCents' | 'receiptDate'> & {
   amount: string
+  ksk: string
   receiptDate: string
 }
 
@@ -20,8 +21,13 @@ export function amountText(cents: number | null): string {
 }
 
 export function formStateOf(fields: ReceiptFields): ReceiptFormState {
-  const { amountCents, receiptDate, ...rest } = fields
-  return { ...rest, amount: amountText(amountCents), receiptDate: receiptDate ?? '' }
+  const { amountCents, kskCents, receiptDate, ...rest } = fields
+  return {
+    ...rest,
+    amount: amountText(amountCents),
+    ksk: amountText(kskCents),
+    receiptDate: receiptDate ?? ''
+  }
 }
 
 export function formStateOfReceipt(receipt: ReceiptDto): ReceiptFormState {
@@ -36,6 +42,9 @@ export function formStateOfReceipt(receipt: ReceiptDto): ReceiptFormState {
     reference: receipt.reference,
     notes: receipt.notes,
     inDatev: receipt.datev === 'external',
+    dealMemoId: receipt.dealMemoId,
+    tour: receipt.tour,
+    kskCents: receipt.kskCents,
     fileName: receipt.fileName.replace(/\.(pdf|xml)$/i, '')
   })
 }
@@ -49,12 +58,19 @@ export function fieldsOf(state: ReceiptFormState): ReceiptFields | { error: stri
     if (amount === null) return { error: t('Der Betrag ist keine Zahl') }
     amountCents = toCents(amount)
   }
+  let kskCents: number | null = null
+  if (state.ksk.trim()) {
+    const fee = parseAmount(state.ksk)
+    if (fee === null || fee <= 0) return { error: t('Das KSK-Honorar ist kein Betrag') }
+    kskCents = toCents(fee)
+  }
   const date = state.receiptDate.trim()
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))
     return { error: t('Bitte ein gültiges Datum angeben') }
   const currency = state.currency.trim().toUpperCase() || 'EUR'
   if (!/^[A-Z]{3}$/.test(currency)) return { error: t('Währung mit 3 Buchstaben (z. B. EUR)') }
-  const { amount: _amount, ...rest } = state
+  const { amount: _amount, ksk: _ksk, ...rest } = state
   void _amount
-  return { ...rest, currency, amountCents, receiptDate: date || null }
+  void _ksk
+  return { ...rest, currency, amountCents, kskCents, receiptDate: date || null }
 }
