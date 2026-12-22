@@ -49,18 +49,20 @@ describe('year report', () => {
     expect(report).toMatchObject({
       shows: 3,
       confirmed: 2,
-      fees: 4000,
+      // The pending show's 1.500 € are apart
+      fees: 2500,
+      pendingFees: 1500,
       invoiced: 2300,
       paid: 2000,
       open: 300,
       otherCurrencyInvoices: 1
     })
     expect(report.bands.map((row) => [row.bandName, row.shows, row.fees, row.invoiced])).toEqual([
-      ['Report Band A', 2, 3500, 2000],
+      ['Report Band A', 2, 2000, 2000],
       ['Report Band B', 1, 500, 0],
       ['', 0, 0, 300]
     ])
-    expect(report.months[2]).toEqual({ month: 3, shows: 2, fees: 3500 })
+    expect(report.months[2]).toEqual({ month: 3, shows: 2, fees: 2000, pendingFees: 1500 })
     expect(container.resolve(ReportService).years()).toContain(2031)
   })
 
@@ -96,6 +98,25 @@ describe('year report', () => {
       [3, true, 1190],
       [2, false, 595]
     ])
+  })
+
+  it('counts a cancelled invoice and its Stornorechnung as nothing', () => {
+    const company = db.insert(schema.company).values({ name: 'Storno Firma' }).returning().get()
+    const invoice = (kind: string, status: string, net: number) =>
+      db
+        .insert(schema.invoice)
+        .values({
+          company_id: company.id,
+          kind,
+          status,
+          issue_date: '2033-04-01',
+          subtotal_net_cents: net,
+          total_gross_cents: net
+        })
+        .run()
+    invoice('invoice', 'cancelled', 100000)
+    invoice('cancellation', 'issued', -100000)
+    expect(container.resolve(ReportService).year(2033)).toMatchObject({ invoiced: 0, open: 0 })
   })
 
   it('is empty for a year without anything', () => {

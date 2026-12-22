@@ -53,10 +53,11 @@ export const MERGE_ORDER: readonly string[] = [
   'production_pass',
   'production_shift',
   'production_ticket_report',
-  'deal_memo_deposit',
   'itinerary',
   'company_invoice_settings',
   'invoice',
+  // a prepayment names the invoice it is billed with
+  'deal_memo_deposit',
   'invoice_line_item',
   'invoice_email',
   // #225: trips, then received documents (a receipt may belong to a trip); datev_transfer

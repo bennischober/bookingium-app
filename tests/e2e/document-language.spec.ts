@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { launchApp, type AppHandle } from './helpers/launch'
+import { openContract } from './helpers/contract'
 
 let h: AppHandle
 let outDir: string
@@ -92,7 +93,7 @@ test('prints a contract in English and German', async () => {
   await page.getByRole('button', { name: 'Zurück' }).click()
   await page.getByRole('link', { name: 'Events' }).first().click()
   await page.locator('table tbody tr').first().click()
-  await page.getByRole('button', { name: 'Vertrag', exact: true }).click()
+  await openContract(page)
   await page.waitForURL(/contract\/print/)
   await page.waitForSelector('canvas[data-page="1"]', { timeout: 30_000 })
 

@@ -44,5 +44,22 @@ export const tourEn: Record<string, string> = {
   'Wofür, z. B. „Schweiz, alle Musiker“': 'What for, e.g. “Switzerland, all musicians”',
   '{{label}} entfernen': 'Remove {{label}}',
   '{{label}} erledigt': '{{label}} done',
-  '{{open}} von {{total}} offen': '{{open}} of {{total}} open'
+  '{{open}} von {{total}} offen': '{{open}} of {{total}} open',
+  'Ergebnis nach Kosten': 'Result after costs',
+  'Gagen der bestätigten Shows': 'Fees of the confirmed shows',
+  Agenturprovision: 'Agency commission',
+  Reisekostenabrechnungen: 'Travel expense reports',
+  'Belege (brutto)': 'Receipts (gross)',
+  'Gage nach Abrechnung, sonst Garantie, netto. Belege und Reisen ordnest du dort unter „Kosten für“ zu.':
+    'Fee as settled, else the guarantee, net. Assign receipts and trips there under “Cost of”.',
+  '{{count}} Shows sind noch unbestätigt und zählen nicht mit.':
+    '{{count}} shows are not confirmed yet and are left out.',
+  '{{count}} Shows sind ohne Gage.': '{{count}} shows have no fee.',
+  '{{count}} Kosten ohne Eurobetrag zählen nicht mit.':
+    '{{count}} costs without an amount in euros are left out.',
+  'Einzelne Kosten ({{count}})': 'Single costs ({{count}})',
+  'Kosten für': 'Cost of',
+  'Nicht zugeordnet': 'Not assigned',
+  'Show oder Tour suchen…': 'Search show or tour…',
+  'Tour: {{tour}}': 'Tour: {{tour}}'
 }

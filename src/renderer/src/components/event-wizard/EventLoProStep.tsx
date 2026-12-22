@@ -1,5 +1,6 @@
 import { UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PaymentBehaviour } from '@/components/company/PaymentBehaviour'
 import { Label } from '@/components/ui/label'
 import { EntityCombobox, type ComboboxItem } from '@/components/ui/entity-combobox'
 import type { SetWizardField, WizardFormData } from '@/components/event-wizard/wizardState'
@@ -70,6 +71,7 @@ export function EventLoProStep({
           searchPlaceholder={t('Firmen suchen…')}
           isLoading={companiesLoading}
         />
+        <PaymentBehaviour companyId={form.loProCompanyId} />
       </div>
     </div>
   )

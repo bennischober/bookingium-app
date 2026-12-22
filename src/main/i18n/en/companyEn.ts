@@ -59,5 +59,10 @@ export const companyEn: Record<string, string> = {
   Rolle: 'Role',
   'Wird gespeichert…': 'Saving…',
   'Firma ergänzen': 'Complete company',
-  'Firma anlegen': 'Create company'
+  'Firma anlegen': 'Create company',
+  Zahlungsverhalten: 'Payment behaviour',
+  'zahlt im Schnitt {{days}} Tage zu spät ({{late}} von {{count}} Rechnungen)':
+    'pays {{days}} days late on average ({{late}} of {{count}} invoices)',
+  'zahlt pünktlich ({{count}} Rechnungen)': 'pays on time ({{count}} invoices)',
+  '{{count}} überfällig': '{{count}} overdue'
 }

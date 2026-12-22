@@ -582,6 +582,27 @@
       "when": 1797587226051,
       "tag": "0082_bank_auto_ignored",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "6",
+      "when": 1797930408585,
+      "tag": "0083_deposit_invoice",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "6",
+      "when": 1797930686337,
+      "tag": "0084_cost_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "6",
+      "when": 1797931035307,
+      "tag": "0085_receipt_ksk",
+      "breakpoints": true
     }
   ]
 }

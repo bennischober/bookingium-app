@@ -72,6 +72,14 @@ describe('local calendar day', () => {
       .values({ name: 'Am Monatsletzten', date: '2026-11-30', band_id: band.id })
       .run()
     expect((await dashboard.getStats()).eventsThisMonthCount).toBe(before + 1)
+    // Cancelled and archived shows are no events of the month
+    db.insert(schema.deal_memo)
+      .values([
+        { name: 'Abgesagt', date: '2026-11-20', band_id: band.id, status: 'cancelled' },
+        { name: 'Archiv', date: '2026-11-21', band_id: band.id, archived_at: '2026-11-22 10:00:00' }
+      ])
+      .run()
+    expect((await dashboard.getStats()).eventsThisMonthCount).toBe(before + 1)
     vi.useRealTimers()
   })
 })

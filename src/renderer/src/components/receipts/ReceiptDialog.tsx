@@ -25,6 +25,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { CostTargetSelect } from '@/components/costs/CostTargetSelect'
 import { EInvoiceCompanyDialog } from '@/components/company/EInvoiceCompanyDialog'
 import {
   RECEIPT_CATEGORIES,
@@ -387,6 +388,29 @@ export function ReceiptDialog({
                 </Button>
               </div>
             )}
+
+            {/* A trip's receipts count through their trip */}
+            {!receipt?.tripId && (
+              <CostTargetSelect id="receipt-cost-target" value={state} onChange={set} />
+            )}
+
+            <div>
+              <Label htmlFor="receipt-ksk" className="mb-1 block">
+                {t('Honorar für die KSK (netto, €)')}
+              </Label>
+              <Input
+                id="receipt-ksk"
+                inputMode="decimal"
+                placeholder={t('Kein KSK-Honorar')}
+                value={state.ksk}
+                onChange={(e) => set({ ksk: e.target.value })}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t(
+                  'Was davon an Selbstständige aus Musik, Foto, Grafik oder Text ging. Es steht in der Auswertung in der KSK-Jahresliste.'
+                )}
+              </p>
+            </div>
 
             <div>
               <Label htmlFor="receipt-notes" className="mb-1 block">

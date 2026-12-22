@@ -15,12 +15,14 @@ import {
   type ContractDocument,
   type ContractEmailData
 } from '../mail/contractEmail'
+import { daysheetMail } from '../mail/daysheetMail'
 import { datevMail, datevRefusal, sendDatevMail } from '../mail/datevSend'
 import { DATEV_CATEGORY_LABELS, DatevCategory } from '../api/schemas/datev.schema'
 import { saveEmailPdf } from '../mail/emailPdf'
 import { invoiceEmail, nextDunningLevel, type Lang } from '../mail/invoiceEmail'
 import { invoiceComposes, type DocumentCompose } from '../mail/invoiceSend'
 import { mailClient } from '../mailclient/MailClientService'
+import { DaysheetRepository } from '../repositories/DaysheetRepository'
 import { DatevService } from '../services/DatevService'
 import { AccessService } from '../services/AccessService'
 import { ContractService } from '../services/ContractService'
@@ -336,6 +338,40 @@ export function registerDocumentMailIpc(): void {
         return { success: true, sent: composed.sent }
       } catch (error) {
         console.error('Error creating contract email:', error)
+        return failure(error)
+      }
+    }
+  )
+
+  /** "An die Band mailen" of the day sheet: its PDF to the band members, nothing recorded */
+  ipcMain.handle(
+    'daysheet:email',
+    async (
+      event,
+      { eventId, fileName, lang }: { eventId: number; fileName: string; lang: Lang }
+    ) => {
+      try {
+        const repository = container.resolve(DaysheetRepository)
+        const data = repository.get(eventId)
+        if (!data) return { success: false, error: 'Event nicht gefunden' }
+        const sender = documentSender(container.resolve(SettingsService).get())
+        if ('error' in sender) return { success: false, ...sender }
+        const name = fileName.replace(/\.pdf$/i, '')
+        const { pdf } = await documentPdf(event.sender, name)
+        const pdfPath = await saveEmailPdf({ pdf, fileName: name, fallbackName: 'Tagesblatt' })
+        const composed = await openComposeWindow({
+          draft: daysheetMail(data, repository.bandEmails(eventId), lang === 'en' ? 'en' : 'de'),
+          compose: {
+            daysheetEventId: eventId,
+            accountId: sender.account.id,
+            pdfPath,
+            fileName: basename(pdfPath)
+          },
+          record: { type: 'event', id: eventId }
+        })
+        return { success: true, sent: composed.sent }
+      } catch (error) {
+        console.error('Error creating day sheet email:', error)
         return failure(error)
       }
     }

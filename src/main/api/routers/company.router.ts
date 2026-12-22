@@ -60,6 +60,11 @@ export const companyRouter = t.router({
     return company ? CompanyMapper.toDto(company) : null
   }),
 
+  /** How it paid our invoices: days late on average, and what is overdue */
+  paymentBehaviour: t.procedure
+    .input(z.number().int().positive())
+    .query(({ input }) => invoiceService.paymentBehaviour(input)),
+
   getDefaultForInvoicing: t.procedure.query(async () => {
     const company = await companyService.getDefaultForInvoicingCompany()
     return company ? CompanyMapper.toDto(company) : null

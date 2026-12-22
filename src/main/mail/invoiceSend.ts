@@ -32,13 +32,21 @@ export type ContractCompose = {
   fileName: string
 }
 
+/** The day sheet of a show, mailed to the band */
+export type DaysheetCompose = {
+  daysheetEventId: number
+  accountId: string
+  pdfPath: string
+  fileName: string
+}
+
 /** #235: an advancing mail of a show - no attachment; the show is marked once it is out */
 export type AdvancingCompose = {
   advancingEventId: number
   accountId: string
 }
 
-export type DocumentCompose = InvoiceCompose | ContractCompose | AdvancingCompose
+export type DocumentCompose = InvoiceCompose | ContractCompose | DaysheetCompose | AdvancingCompose
 
 function isInvoiceCompose(compose: DocumentCompose): compose is InvoiceCompose {
   return 'invoiceId' in compose
@@ -179,7 +187,11 @@ export async function sendInvoiceMail(
     return sent
   }
   const invoice = isInvoiceCompose(compose) ? compose : null
-  const document = invoice ? 'Rechnungs-PDF' : 'Vertrags-PDF'
+  const document = invoice
+    ? 'Rechnungs-PDF'
+    : 'daysheetEventId' in compose
+      ? 'Tagesblatt-PDF'
+      : 'Vertrags-PDF'
   let pdf: Uint8Array
   try {
     pdf = await deps.readPdf(compose.pdfPath)

@@ -52,7 +52,7 @@ test('sets the status of several events at once, and archives them, each undoabl
   await bar.getByRole('button', { name: 'Archivieren' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Archivieren' }).click()
   await expect(latestToast()).toContainText(`${count} Events archiviert`)
-  await expect(page.getByText('Keine Ergebnisse gefunden.')).toBeVisible()
+  await expect(page.getByText('Noch keine Events.')).toBeVisible()
 
   // ... and "Rückgängig" restores exactly those
   await latestToast().getByRole('button', { name: 'Rückgängig' }).click()

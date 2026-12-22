@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, lt, or, sql, type SQL } from 'drizzle-orm'
 import { schema } from '../../db/schema'
 import type { Reader } from '../tx'
 import { invoicePaidCents } from '../BankStatementRepository'
+import { defaultVatRate } from '../../einvoice/legal'
 
 /** Read-side building blocks shared by the invoice lists and detail loads */
 
@@ -123,4 +124,15 @@ export function withCancellationLinks<T extends Pick<InvoiceRow, 'id' | 'cancels
         : null
     }
   })
+}
+
+/** The VAT rate a company bills at by default: none as a small business, else its country's */
+export function companyVatRate(reader: Reader, companyId: number): number {
+  const row = reader
+    .select({ regime: schema.company.vat_regime, country: schema.address.country_code })
+    .from(schema.company)
+    .leftJoin(schema.address, eq(schema.address.id, schema.company.address_id))
+    .where(eq(schema.company.id, companyId))
+    .get()
+  return defaultVatRate(row?.country, row?.regime)
 }

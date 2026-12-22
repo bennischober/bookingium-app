@@ -158,7 +158,7 @@ export const pagesEn: Record<string, string> = {
   'Das Event verschwindet aus den Listen und dem Kalender. Rechnungen, Dokumente und Wiedervorlagen bleiben erhalten, und es lässt sich jederzeit wiederherstellen.':
     'The event disappears from the lists and the calendar. Invoices, documents and follow-ups are kept, and it can be restored at any time.',
   Duplizieren: 'Duplicate',
-  'Shows, Tours und Deal Memos verwalten.': 'Manage shows, tours and deal memos.',
+  'Shows, Touren und Angebote verwalten.': 'Manage shows, tours and offers.',
   'Agenturbuchungen schließen': 'Close agency bookings',
   'Archiv schließen': 'Close archive',
   'Archivierte Events sind aus den Listen und dem Kalender verschwunden. Rechnungen, Dokumente und Wiedervorlagen sind erhalten.':
@@ -173,7 +173,7 @@ export const pagesEn: Record<string, string> = {
   Zahlungsstand: 'Payment state',
   Überfällig: 'Overdue',
   Hotelname: 'Hotel name',
-  'Unterkünfte für Tours und Events verwalten.': 'Manage accommodation for tours and events.',
+  'Unterkünfte für Touren und Events verwalten.': 'Manage accommodation for tours and events.',
   'Hotels filtern…': 'Filter hotels…',
   '+ Neues Hotel': '+ New hotel',
   'Neues Hotel anlegen': 'Create new hotel',
@@ -481,8 +481,8 @@ export const pagesEn: Record<string, string> = {
   Auswertung: 'Report',
   'Gagen pro Monat (netto)': 'Fees per month (net)',
   '{{month}}: {{fees}} aus {{count}} Shows': '{{month}}: {{fees}} from {{count}} shows',
-  'Shows, Gagen und Rechnungen eines Jahres, je Band und Monat. Abgesagte Shows zählen nicht, Beträge netto in Euro.':
-    'Shows, fees and invoices of a year, per band and month. Cancelled shows do not count; amounts are net in euros.',
+  'Shows, Gagen und Rechnungen eines Jahres, je Band und Monat. Gagen zählen, sobald die Show bestätigt ist. Beträge netto in Euro.':
+    'Shows, fees and invoices of a year, per band and month. Fees count once the show is confirmed. Amounts are net in euros.',
   'davon {{count}} bestätigt': '{{count}} of them confirmed',
   'Gagen (netto)': 'Fees (net)',
   'Abgerechnet (netto)': 'Invoiced (net)',
@@ -500,6 +500,8 @@ export const pagesEn: Record<string, string> = {
   'Weniger anzeigen': 'Show less',
   'Alle {{count}} offenen Rechnungen anzeigen': 'Show all {{count}} open invoices',
   'Shows & Gagen': 'Shows & fees',
+  'zzgl. {{fee}} unbestätigt': 'plus {{fee}} unconfirmed',
+  'Alle Monate': 'All months',
   'Ø {{fee}} pro Show': 'Avg. {{fee}} per show',
   'Rechnungen & Zahlungen': 'Invoices & payments',
   'Bezahlt zählt auch Teilzahlungen, die im Kontoauszug einer Rechnung zugeordnet sind.':
@@ -508,5 +510,19 @@ export const pagesEn: Record<string, string> = {
   'Ohne Band': 'Without band',
   'In diesem Jahr gibt es noch keine Shows und Rechnungen.':
     'No shows or invoices in this year yet.',
-  'In Klammern: davon bestätigt.': 'In brackets: of them confirmed.'
+  'In Klammern: davon bestätigt.': 'In brackets: of them confirmed.',
+  'Künstlersozialkasse (KSK)': 'Social security for creatives (KSK)',
+  'Honorare an Selbstständige aus Musik, Foto, Grafik und Text, für die Meldung bis 31. März des Folgejahres.':
+    'Fees to freelancers in music, photography, design and writing, for the report due 31 March of the following year.',
+  'Keine Honorare in diesem Jahr. Bei einem Beleg trägst du sie unter „Honorar für die KSK“ ein, Acts eigener Events kommen von selbst dazu.':
+    'No fees in this year. Enter them on a receipt under “Fee for the KSK”; acts of your own events are added by themselves.',
+  'Ohne eigene Firma': 'Without own company',
+  'Als CSV speichern': 'Save as CSV',
+  Name: 'Name',
+  'Beleg / Zahlung an': 'Receipt / paid to',
+  'Honorar (netto)': 'Fee (net)',
+  'Zahlung an eine Gesellschaft, nicht meldepflichtig': 'Paid to a company, not to be reported',
+  '{{count}} Acts sind ohne Gage.': '{{count}} acts have no fee.',
+  'Belege zählen am Tag der Zahlung, sonst am Belegdatum; Acts eigener Events am Showtag, bis ihr Beleg zugeordnet ist. Bitte vor der Meldung prüfen.':
+    'Receipts count on the day they were paid, else on their date; acts of your own events on the show day until their receipt is assigned. Please check before reporting.'
 }

@@ -134,6 +134,23 @@ describe('invoice email text', () => {
     expect(daysOverdue('2026-12-10', now)).toBe(0)
   })
 
+  it('charges a partly paid invoice only what is open', () => {
+    const now = new Date(2026, 11, 2, 9, 0)
+    const data = printData({}, { paidAmount: 1675 })
+    const template = {
+      subject: DEFAULT_DUNNING_EMAIL.de.subject,
+      body: `{Betrag}\n${DEFAULT_DUNNING_EMAIL.de.body}`
+    }
+    const text = invoiceEmail(data, 'de', template, now, {
+      level: 1,
+      fee: 5,
+      interestRate: 10
+    }).body.replace(/\u00a0/g, ' ')
+    expect(text).toContain('2.675,00 € (davon noch offen: 1.000,00 €)')
+    // 1.000 € for 30 days at 10 % = 8,22 €
+    expect(text).toContain('insgesamt 1.013,22 € fällig')
+  })
+
   it('keeps unknown placeholders', () => {
     expect(fillPlaceholders('{Betrag} {Unbekannt} { Band }', { Betrag: '1 €', Band: 'X' })).toBe(
       '1 € {Unbekannt} X'

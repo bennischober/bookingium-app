@@ -4,6 +4,7 @@ import { db } from '../db'
 import { invoicePaidCents } from './BankStatementRepository'
 import { schema } from '../db/schema'
 import { InvoiceRepository } from './InvoiceRepository'
+import { companyVatRate } from './invoice/queries'
 import { fromCents } from '../einvoice/amounts'
 import {
   computeSettlement,
@@ -80,6 +81,11 @@ export class SettlementRepository {
       .get()
   }
 
+  /** The VAT rate the management company bills its fee at */
+  feeVatRate(managementCompanyId: number | null): number {
+    return managementCompanyId === null ? 19 : companyVatRate(db, managementCompanyId)
+  }
+
   feeInvoice(invoiceId: number | null) {
     if (invoiceId === null) return null
     return (
@@ -122,7 +128,7 @@ export class SettlementRepository {
    * company: one line, gage net less the agency's commission times the contract's commission.
    * Refused while an earlier fee invoice of this settlement is not cancelled.
    */
-  createFeeInvoice(eventId: number, vatRate = 19): number {
+  createFeeInvoice(eventId: number): number {
     return db.transaction((tx) => {
       const settlement = tx
         .select()
@@ -161,6 +167,7 @@ export class SettlementRepository {
         throw new Error(
           `Die Abrechnung ist in ${input.currency}: Für die Managementbeteiligung fehlt der Umrechnungskurs in Euro`
         )
+      const vatRate = companyVatRate(tx, contract.managementCompanyId)
       const fee = managementFee(
         gageEuroCents,
         contract.agencyPercent,

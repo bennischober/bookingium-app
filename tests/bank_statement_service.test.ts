@@ -269,4 +269,55 @@ describe('bank statement service', () => {
       amountCents: 127421
     })
   })
+
+  it('uses a booking up only once, whatever other bookings pay', async () => {
+    const first = await issuedInvoice(5001, 10000)
+    const second = await issuedInvoice(5002, 10000)
+    await service.import(
+      csv(['05.12.2026;Einmal GmbH;;RE 5001;100,00', '06.12.2026;Frei GmbH;;ohne Nummer;777,00']),
+      'einmal.csv'
+    )
+    const row = (search: string) =>
+      service.list({ filter: 'all', page: 1, pageSize: 50, search }).items[0]
+    const used = row('Einmal').row
+    await service.allocate({ transactionId: used.id, target: { kind: 'invoice', id: first } })
+    expect(row('Einmal').row.assignedCents).toBe(10000)
+    expect(row('Frei').row.assignedCents).toBe(0)
+    await expect(
+      service.allocate({ transactionId: used.id, target: { kind: 'invoice', id: second } })
+    ).rejects.toThrow()
+    expect(statusOf(second)).toBe('issued')
+  })
+
+  it('never pays an invoice in another currency', async () => {
+    const id = await issuedInvoice(5003, 10000)
+    db.update(schema.invoice).set({ currency: 'GBP' }).where(eq(schema.invoice.id, id)).run()
+    await service.import(csv(['07.12.2026;Pfund Ltd;;RE 5003;100,00']), 'pfund.csv')
+    const [item] = service.list({
+      filter: 'open',
+      page: 1,
+      pageSize: 50,
+      search: 'Pfund Ltd'
+    }).items
+    expect(item.suggestions.map((s) => s.id)).not.toContain(id)
+    await expect(
+      service.allocate({ transactionId: item.row.id, target: { kind: 'invoice', id } })
+    ).rejects.toThrow(/GBP/)
+    expect(statusOf(id)).toBe('issued')
+  })
+
+  it('stores a booking once from CSV and CAMT, and two equal transfers twice', async () => {
+    const entry = (ref: string) => `<Ntry><Amt Ccy="EUR">42.00</Amt><CdtDbtInd>CRDT</CdtDbtInd>
+      <Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-12-08</Dt></BookgDt><AcctSvcrRef>${ref}</AcctSvcrRef>
+      <NtryDtls><TxDtls><RltdPties><Dbtr><Pty><Nm>Doppel GmbH</Nm></Pty></Dbtr></RltdPties>
+      <RmtInf><Ustrd>Doppelt gemoppelt</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`
+    const camt = new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
+      <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt>
+      <Acct><Id><IBAN>DE02120300000000202051</IBAN></Id></Acct>${entry('D1')}${entry('D2')}
+      </Stmt></BkToCstmrStmt></Document>`)
+    await service.import(csv(['08.12.2026;Doppel GmbH;;Doppelt gemoppelt;42,00']), 'bank.csv')
+    // One of the two equal transfers is the stored one
+    expect(await service.import(camt, 'bank.xml')).toMatchObject({ added: 1, skipped: 1 })
+    expect(await service.import(camt, 'bank.xml')).toMatchObject({ added: 0, skipped: 2 })
+  })
 })

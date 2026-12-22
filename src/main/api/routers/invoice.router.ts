@@ -5,10 +5,13 @@ import { InvoiceService } from '../../services/InvoiceService'
 import { EInvoiceService } from '../../services/EInvoiceService'
 import { mailClient } from '../../mailclient/MailClientService'
 import type { MessageListItem } from '../../mailclient/core/types'
+import { fromCents } from '../../einvoice/amounts'
 import { InvoiceMapper } from '../mappers/invoice.mapper'
 import {
   CreateInvoiceInput,
   CreateInvoiceForDealMemoInput,
+  CreateInvoiceFromEventInput,
+  type EventInvoiceOfferDto,
   PreviewInvoicePartiesInput,
   SetInvoiceStatusInput,
   SetInvoiceCreatedInDatevInput,
@@ -170,6 +173,29 @@ export const invoiceRouter = t.router({
       throw new TRPCError({
         code: 'BAD_REQUEST',
         message: error instanceof Error ? error.message : 'Failed to create invoice'
+      })
+    }
+  }),
+
+  eventOffers: t.procedure
+    .input(z.number().int().positive())
+    .query(({ input }): EventInvoiceOfferDto[] =>
+      invoiceService.eventInvoiceOffers(input).map((offer) => ({
+        source: offer.source,
+        depositId: offer.depositId,
+        position: offer.position,
+        currency: offer.currency,
+        netAmount: fromCents(offer.netCents)
+      }))
+    ),
+
+  createFromEvent: t.procedure.input(CreateInvoiceFromEventInput).mutation(({ input }) => {
+    try {
+      return InvoiceMapper.toDto(invoiceService.createFromEvent(input))
+    } catch (error) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: error instanceof Error ? error.message : 'Rechnung konnte nicht erstellt werden'
       })
     }
   }),

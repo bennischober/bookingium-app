@@ -1,0 +1,1 @@
+ALTER TABLE `deal_memo_deposit` ADD `invoice_id` integer REFERENCES invoice(id) ON DELETE set null;

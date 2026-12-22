@@ -41,7 +41,9 @@ export const DealMemoDeposit = z.object({
   amount: z.number().positive(),
   dueDate: z.iso.date().nullable(),
   // #201: when it was paid; null or absent = still open
-  paidAt: z.iso.date().nullable().optional()
+  paidAt: z.iso.date().nullable().optional(),
+  // The invoice it is billed with; paying that one fills paidAt
+  invoiceId: z.number().int().positive().nullable().optional()
 })
 export type DealMemoDeposit = z.infer<typeof DealMemoDeposit>
 

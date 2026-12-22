@@ -178,6 +178,12 @@ export class TourImportRepository {
           .set({ tour: name, updated_at: now })
           .where(eq(schema.tour_paper.tour, previous))
           .run()
+        // The costs of the tour (Ergebnis) follow its name
+        for (const table of [schema.receipt, schema.trip])
+          tx.update(table)
+            .set({ tour: name, updated_at: now })
+            .where(eq(table.tour, previous))
+            .run()
       }
       const wanted = new Set(input.eventIds)
       const members = tx

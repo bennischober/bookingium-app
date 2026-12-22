@@ -56,7 +56,10 @@ export const TripFields = z.object({
   /** Advance paid before the trip (Vorschuss), deducted from the payout */
   advanceCents: z.number().int().min(0).default(0),
   category: ReceiptCategory.default('other'),
-  notes: z.string().trim().max(2000).default('')
+  notes: z.string().trim().max(2000).default(''),
+  /** What it is a cost of (Ergebnis): one show, or a whole tour by its name */
+  dealMemoId: z.number().int().positive().nullable().default(null),
+  tour: z.string().trim().default('')
 })
 export type TripFields = z.infer<typeof TripFields>
 

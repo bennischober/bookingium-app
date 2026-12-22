@@ -4,6 +4,7 @@
 // itself, with an account, is in mail-client.spec.ts (C1, needs the mail sandbox).
 import { test, expect } from '@playwright/test'
 import { launchApp, type AppHandle } from './helpers/launch'
+import { openContract } from './helpers/contract'
 
 let h: AppHandle
 
@@ -82,7 +83,7 @@ test('without a mail account, a concert contract says so as well (#120)', async 
   const { page } = h
   await page.getByRole('link', { name: 'Events' }).first().click()
   await page.locator('table tbody tr').first().click()
-  await page.getByRole('button', { name: 'Vertrag', exact: true }).click()
+  await openContract(page)
   await page.waitForURL(/contract\/print/)
   await page.waitForSelector('canvas[data-page="1"]', { timeout: 30_000 })
 

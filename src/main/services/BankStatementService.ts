@@ -8,6 +8,7 @@ import {
   parseBankCsv,
   parseCamt,
   parseDatevPdf,
+  storedFromOtherFormat,
   type CsvMapping,
   type StatementEntry
 } from '../payment/bankStatement'
@@ -83,18 +84,30 @@ export class BankStatementService {
     const read = await readStatement(bytes, fileName, mapping)
     if (!Array.isArray(read)) return { kind: 'mapping', headers: read.headers }
     const fingerprints = entryFingerprints(read)
+    const days = read.map((entry) => entry.bookingDate).sort()
+    // The same booking from the bank's CSV, its CAMT file and DATEV's PDF is one booking
+    const known = storedFromOtherFormat(
+      read,
+      fingerprints,
+      fileName,
+      days.length > 0 ? this.repository.between(days[0], days[days.length - 1]) : []
+    )
     const added = this.repository.insertTransactions(
-      read.map((entry, index) => ({
-        account_iban: entry.accountIban,
-        booking_date: entry.bookingDate,
-        amount_cents: entry.amountCents,
-        currency: entry.currency,
-        counterparty_name: entry.counterpartyName,
-        counterparty_iban: entry.counterpartyIban,
-        purpose: entry.purpose,
-        fingerprint: fingerprints[index],
-        source_file_name: fileName
-      }))
+      read.flatMap((entry, index) =>
+        known.has(index)
+          ? []
+          : {
+              account_iban: entry.accountIban,
+              booking_date: entry.bookingDate,
+              amount_cents: entry.amountCents,
+              currency: entry.currency,
+              counterparty_name: entry.counterpartyName,
+              counterparty_iban: entry.counterpartyIban,
+              purpose: entry.purpose,
+              fingerprint: fingerprints[index],
+              source_file_name: fileName
+            }
+      )
     )
     const sorted = this.sortNew(added, fileName.toLowerCase().endsWith('.pdf'))
     return { kind: 'imported', added: added.length, skipped: read.length - added.length, ...sorted }
@@ -156,7 +169,7 @@ export class BankStatementService {
         counterpartyIban: row.counterparty_iban,
         purpose: row.purpose
       },
-      items
+      items.filter((item) => item.currency === row.currency)
     )[0]
     return { best, item: best && items.find((o) => o.kind === best.kind && o.id === best.id) }
   }
@@ -177,7 +190,8 @@ export class BankStatementService {
     const result = this.repository.list(input)
     const allocations = this.repository.allocationsOf(result.items.map((row) => row.id))
     const openItems = result.items.some((row) => this.needsMatch(row))
-      ? this.repository.openItems()
+      ? // needsMatch: only bookings in euros
+        this.repository.openItems().filter((item) => item.currency === 'EUR')
       : []
     const items = result.items.map((row) => {
       const suggestions = this.needsMatch(row)
@@ -212,7 +226,9 @@ export class BankStatementService {
     const row = this.repository.getById(transactionId)
     if (!row) return []
     const kind = row.amount_cents > 0 ? 'invoice' : 'receipt'
-    return this.repository.openItems().filter((item) => item.kind === kind)
+    return this.repository
+      .openItems()
+      .filter((item) => item.kind === kind && item.currency === row.currency)
   }
 
   setIgnored(id: number, ignored: boolean): void {
@@ -235,9 +251,16 @@ export class BankStatementService {
           : 'Ein Zahlungseingang kann keinen Beleg bezahlen.'
       )
     }
-    const open = this.openCents(input.target)
-    if (open === null)
+    const target = this.payment(input.target)
+    if (target === null)
       throw new Error(isInvoice ? 'Rechnung nicht gefunden' : 'Beleg nicht gefunden')
+    if (target.currency !== row.currency) {
+      throw new Error(
+        `Die Buchung ist in ${row.currency}, ${isInvoice ? 'die Rechnung' : 'der Beleg'} in ${target.currency}. ` +
+          'Verschiedene Währungen lassen sich nicht zuordnen.'
+      )
+    }
+    const open = target.openCents
     if (input.amountCents === undefined && open <= 0) {
       throw new Error(
         isInvoice ? 'Die Rechnung ist schon bezahlt.' : 'Der Beleg ist schon bezahlt.'
@@ -304,12 +327,20 @@ export class BankStatementService {
     return !row.ignored && row.currency === 'EUR' && row.assignedCents < Math.abs(row.amount_cents)
   }
 
-  private openCents(target: AllocateInput['target']): number | null {
+  /** What is still open of an invoice or receipt, and in which currency */
+  private payment(target: AllocateInput['target']): { openCents: number; currency: string } | null {
     if (target.kind === 'invoice') {
       const invoice = this.repository.invoicePayment(target.id)
-      return invoice ? invoice.totalCents - invoice.paidCents : null
+      return invoice
+        ? { openCents: invoice.totalCents - invoice.paidCents, currency: invoice.currency }
+        : null
     }
     const receipt = this.repository.receiptPayment(target.id)
-    return receipt ? Math.abs(receipt.amountCents ?? 0) - receipt.paidCents : null
+    return receipt
+      ? {
+          openCents: Math.abs(receipt.amountCents ?? 0) - receipt.paidCents,
+          currency: receipt.currency
+        }
+      : null
   }
 }

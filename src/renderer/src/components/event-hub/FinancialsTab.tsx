@@ -19,6 +19,7 @@ import { toast } from '@/lib/toast'
 import type { DealMemoDetailDto } from 'src/main/api/schemas/deal_memo.schema'
 import { ReadOnlyField } from './ReadOnlyField'
 import { ExternalDoneToggle } from './ExternalDoneToggle'
+import { EventInvoiceMenu } from './EventInvoiceMenu'
 import {
   depositsChanged,
   depositSummary,
@@ -146,20 +147,6 @@ export function FinancialsTab({ event, isEditing, saveSignal, cancelSignal }: Fi
     lastSaveSignal.current = saveSignal
     if (isDirty) handleSaveAll()
   }, [saveSignal]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Creates an empty draft (no number yet) and opens it right away
-  const createInvoiceMutation = trpcReact.invoice.createForDealMemo.useMutation({
-    onSuccess: (created) => {
-      utils.invoice.invalidate()
-      utils.dealMemo.getById.invalidate(event.id)
-      utils.dashboard.invalidate()
-      setOpenInvoiceId(created.id)
-      toast.success(t('Entwurf für dieses Event angelegt'))
-    },
-    onError: (error) => {
-      toast.error(t('Rechnung konnte nicht erstellt werden'), { description: error.message })
-    }
-  })
 
   // Who represents the band when the event sets no override
   const bandManagementName = companies.data?.find(
@@ -566,22 +553,7 @@ export function FinancialsTab({ event, isEditing, saveSignal, cancelSignal }: Fi
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">{t('Rechnungen für dieses Event')}</CardTitle>
-            <Button
-              size="sm"
-              onClick={() =>
-                createInvoiceMutation.mutate({
-                  dealMemoId: event.id,
-                  companyId: invoiceCompanyId,
-                  status: 'draft',
-                  currency: 'EUR',
-                  totalAmount: 0,
-                  notes: ''
-                })
-              }
-              disabled={createInvoiceMutation.isPending}
-            >
-              {t('+ Rechnung erstellen')}
-            </Button>
+            <EventInvoiceMenu event={event} onCreated={(id) => setOpenInvoiceId(id)} />
           </CardHeader>
           <CardContent>
             {invoices.isLoading ? (

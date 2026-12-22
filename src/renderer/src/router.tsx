@@ -44,6 +44,7 @@ import InvoiceDetailPage from '@/pages/InvoiceDetailPage'
 import InvoicePrintPage from '@/pages/InvoicePrintPage'
 import ContractPrintPage from '@/pages/ContractPrintPage'
 import OfferPrintPage from '@/pages/OfferPrintPage'
+import DaysheetPrintPage from '@/pages/DaysheetPrintPage'
 import ManagementContractPrintPage from '@/pages/ManagementContractPrintPage'
 import BandAgreementPrintPage from '@/pages/BandAgreementPrintPage'
 import { ROUTES } from '@/lib/routing'
@@ -376,6 +377,12 @@ const offerPrintRoute = createRoute({
   component: OfferPrintPage
 })
 
+const daysheetPrintRoute = createRoute({
+  getParentRoute: () => printLayoutRoute,
+  path: '/events/$eventId/daysheet/print',
+  component: DaysheetPrintPage
+})
+
 const managementContractPrintRoute = createRoute({
   getParentRoute: () => printLayoutRoute,
   path: '/management-contracts/$contractId/print',
@@ -436,6 +443,7 @@ const routeTree = rootRoute.addChildren([
     invoicePrintRoute,
     contractPrintRoute,
     offerPrintRoute,
+    daysheetPrintRoute,
     managementContractPrintRoute,
     bandAgreementPrintRoute
   ]),

@@ -14,7 +14,7 @@ export function EventOpenItems({ eventId }: { eventId: number }) {
   return (
     <section
       aria-label={t('Offene Punkte des Events')}
-      className="rounded-md border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/30"
+      className="mb-6 rounded-md border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/30"
     >
       <p className="mb-2 flex items-center gap-1.5 text-sm font-medium">
         <CircleAlert className="h-4 w-4 text-amber-600" aria-hidden />

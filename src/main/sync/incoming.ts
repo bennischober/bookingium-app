@@ -162,6 +162,8 @@ export class BatchApplier {
   private insert(device: string, row: RowChange, table: string, pk: string, values: Values): void {
     const key = keyColumn(table)
     const record: Values = { ...values, [key]: this.keyValue(table, pk) }
+    // A booking assigned on both computers would count twice as paid
+    if (table === 'payment_allocation' && this.aliasInsert(device, row, table, record)) return
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         const columns = Object.keys(record)

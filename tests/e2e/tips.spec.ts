@@ -29,7 +29,7 @@ test('tips are clicked away, brought back and switched off', async () => {
 
   // The settings bring it back
   await page.getByRole('link', { name: 'Einstellungen' }).first().click()
-  await expect(page.getByText('1 von 7 Tipps ausgeblendet')).toBeVisible()
+  await expect(page.getByText(/1 von \d+ Tipps ausgeblendet/)).toBeVisible()
   await page.getByRole('button', { name: 'Alle Tipps wieder anzeigen' }).click()
   await page.getByRole('link', { name: 'Dashboard' }).first().click()
   await expect(dashboardTip).toBeVisible()

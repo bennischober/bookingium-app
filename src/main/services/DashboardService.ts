@@ -3,6 +3,7 @@ import { and, count, eq, gte, inArray, lt, lte, ne, sql } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
 import { overdueInvoiceWhere } from '../repositories/invoice/queries'
+import { invoicePaidCents } from '../repositories/BankStatementRepository'
 import { fromCents } from '../einvoice/amounts'
 import { notArchived } from '../repositories/archiveFilter'
 import type { DashboardStatsDto } from '../api/routers/dashboard.router'
@@ -60,6 +61,8 @@ export class DashboardService {
           .from(schema.deal_memo)
           .where(
             and(
+              notArchived(),
+              ne(schema.deal_memo.status, 'cancelled'),
               gte(schema.deal_memo.date, monthStartStr),
               lt(schema.deal_memo.date, nextMonthStartStr)
             )
@@ -67,9 +70,11 @@ export class DashboardService {
         db
           .select({
             n: count(),
-            cents: sql<number>`coalesce(sum(${schema.invoice.total_gross_cents}), 0)`
+            cents: sql<number>`coalesce(sum(CASE WHEN ${schema.invoice.currency} = 'EUR'
+              THEN max(${schema.invoice.total_gross_cents} - ${invoicePaidCents}, 0) END), 0)`
           })
           .from(schema.invoice)
+          // What is still to come in, in euros (other currencies only count).
           // Drafts aren't billed yet; Stornorechnungen offset their invoice
           // and are never open
           .where(
