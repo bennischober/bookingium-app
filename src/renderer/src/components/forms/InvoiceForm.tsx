@@ -199,7 +199,7 @@ export function InvoiceForm({
     ...(status === 'issued' && createdInDatev
       ? {
           createdInDatev: true,
-          datevInvoiceNumber: /^d+$/.test(datevNumber.trim()) ? Number(datevNumber.trim()) : null
+          datevInvoiceNumber: /^\d+$/.test(datevNumber.trim()) ? Number(datevNumber.trim()) : null
         }
       : {})
   }
@@ -214,7 +214,7 @@ export function InvoiceForm({
       return
     }
 
-    if (status === 'issued' && createdInDatev && !/^d+$/.test(datevNumber.trim())) {
+    if (status === 'issued' && createdInDatev && !/^\d+$/.test(datevNumber.trim())) {
       toast.error(t('Bitte die Rechnungsnummer aus DATEV eintragen (nur Ziffern).'))
       return
     }
