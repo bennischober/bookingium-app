@@ -200,6 +200,7 @@ describe('receipts', () => {
     )
   })
 
+  // The first PDF here loads pdfjs, which alone takes 10 s and more on the Windows CI runner
   it('guesses the fields of a plain PDF from its text, skipping the own company', async () => {
     const pdf = await textPdf([
       'Hotel Beispiel GmbH · Musterstraße 1 · 12345 Musterstadt',
@@ -220,7 +221,7 @@ describe('receipts', () => {
       reference: 'H-2026-17',
       fileName: '2026-11-03 Hotel Beispiel GmbH H-2026-17 Rechnungseingang'
     })
-  })
+  }, 60_000)
 
   it('links a known supplier by the USt-IdNr. in a plain PDF', async () => {
     const supplier = await companies.createCompany({
