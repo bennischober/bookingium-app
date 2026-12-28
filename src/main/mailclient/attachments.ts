@@ -158,10 +158,12 @@ export async function markFromInternet(file: string): Promise<void> {
 
 /** I11 (MR-23): the stored name of an attachment - never the one the renderer sends */
 export function storedAttachmentName(
-  attachments: { partId: string; filename: string | null }[],
+  attachments: { partId: string; filename: string | null; contentType?: string }[],
   partId: string
 ): string {
   const found = attachments.find((a) => a.partId === partId)
   if (!found) throw new Error('Anhang nicht gefunden')
-  return safeAttachmentName(found.filename ?? '', 'Anhang')
+  // An image in the text often has no name; without an extension nothing would open the file
+  const image = !found.filename && /^image\/([a-z0-9]+)/i.exec(found.contentType ?? '')
+  return safeAttachmentName(image ? `Bild.${image[1]}` : (found.filename ?? ''), 'Anhang')
 }

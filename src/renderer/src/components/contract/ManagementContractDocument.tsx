@@ -2,6 +2,7 @@ import type { ManagementContractPrintData } from '../../../../main/api/schemas/m
 import { PagedDocument } from '../print/PagedDocument'
 import type { DocumentLang } from '../print/DocumentLanguageSelect'
 import { ManagementContractDocumentEn } from './ManagementContractDocumentEn'
+import { signingDate } from './contractLanguage'
 import { PartyBlock, Section } from './managementContractParts'
 import { germanNumberWord, germanQuantity } from '@/lib/germanNumbers'
 
@@ -499,11 +500,14 @@ export function ManagementContractDocument({
         </Section>
       )}
 
-      {/* Signatures: each side's place with a blank date - the parties
-          usually sign on different days. Never split, never alone on a page. */}
+      {/* Signatures: each side's place; dated today once the management's
+          signature is stored, else blank. Never split, never alone on a page. */}
       <div className="mt-12 flex break-before-avoid break-inside-avoid text-[10pt]">
         <div className="w-1/2 pr-8">
-          <div>{management?.city || '____________'}, den ____________</div>
+          <div>
+            {management?.city || '____________'}, den{' '}
+            {managementSignatureUrl ? signingDate('de') : '____________'}
+          </div>
           {/* Same fixed signature area on both sides keeps the lines level */}
           <div className="mt-2 flex h-[15mm] items-end">
             {managementSignatureUrl && (

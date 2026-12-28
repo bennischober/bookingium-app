@@ -201,6 +201,8 @@ export const mailEn: Record<string, string> = {
   'Original speichern (.eml)': 'Save original (.eml)',
   'Alle Anhänge': 'All attachments',
   'Alle speichern…': 'Save all…',
+  'Bilder im Text speichern ({{count}})': 'Save images in the text ({{count}})',
+  Bild: 'Image',
   'Alle als Dokument…': 'All as document…',
   öffnen: 'open',
   '{{value}}: weitere Aktionen': '{{value}}: more actions',

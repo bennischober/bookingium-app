@@ -27,7 +27,7 @@ export class DealMemoService {
   }
 
   async getAllDealMemosPaginated(
-    pagination: PaginationInput & { tour?: string; status?: DealMemoStatus }
+    pagination: PaginationInput & { tour?: string; status?: DealMemoStatus; from?: string }
   ) {
     return await this.dealMemoRepository.getAllPaginated(pagination)
   }

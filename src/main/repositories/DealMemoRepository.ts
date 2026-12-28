@@ -32,8 +32,10 @@ import type { PaginationInput } from '../api/schemas/base.schema'
 
 @injectable()
 export class DealMemoRepository {
-  async getAllPaginated(pagination: PaginationInput & { tour?: string; status?: DealMemoStatus }) {
-    const { search, tour, status } = pagination
+  async getAllPaginated(
+    pagination: PaginationInput & { tour?: string; status?: DealMemoStatus; from?: string }
+  ) {
+    const { search, tour, status, from } = pagination
     const { page, pageSize, offset } = listPage(pagination)
 
     // D3: an archived event is out of the working list; the archive view asks for it
@@ -43,7 +45,8 @@ export class DealMemoRepository {
         ? or(like(schema.deal_memo.name, `%${search}%`), like(schema.deal_memo.tour, `%${search}%`))
         : undefined,
       tour !== undefined ? eq(schema.deal_memo.tour, tour) : undefined,
-      status !== undefined ? eq(schema.deal_memo.status, status) : undefined
+      status !== undefined ? eq(schema.deal_memo.status, status) : undefined,
+      from !== undefined ? gte(schema.deal_memo.date, from) : undefined
     )
 
     const countResult = await db

@@ -18,7 +18,12 @@ const dealMemoService = container.resolve(DealMemoService)
 export const dealMemoRouter = t.router({
   getAllPaginated: t.procedure
     .input(
-      PaginationInput.extend({ tour: z.string().optional(), status: DealMemoStatus.optional() })
+      PaginationInput.extend({
+        tour: z.string().optional(),
+        status: DealMemoStatus.optional(),
+        /** Only events on or after this day */
+        from: z.iso.date().optional()
+      })
     )
     .query(async ({ input }) => {
       const result = await dealMemoService.getAllDealMemosPaginated(input)

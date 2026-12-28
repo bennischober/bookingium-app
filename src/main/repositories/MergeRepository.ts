@@ -66,6 +66,7 @@ const KINDS: Record<
       first_name: 'Vorname',
       last_name: 'Nachname',
       birthday: 'Geburtstag',
+      signature_path: 'Unterschrift',
       customer_number: 'Kundennummer'
     },
     name: (row) => `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim()

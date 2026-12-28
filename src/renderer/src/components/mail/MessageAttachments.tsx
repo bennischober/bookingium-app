@@ -1,4 +1,13 @@
-import { Building2, ChevronDown, Disc3, Download, FilePlus, Paperclip, Receipt } from 'lucide-react'
+import {
+  Building2,
+  ChevronDown,
+  Disc3,
+  Download,
+  FilePlus,
+  Image,
+  Paperclip,
+  Receipt
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -54,6 +63,8 @@ export function MessageAttachments({
   /** #236: the account, to check invoice attachments against the companies */
   accountId?: string
 }) {
+  // Images the body shows are no attachment chips; they are only offered for saving
+  const images = message.attachments.filter((a) => a.isInline && /^image\//i.test(a.contentType))
   return (
     <>
       {message.attachments.filter((a) => !a.isInline).length > 1 && (
@@ -190,6 +201,32 @@ export function MessageAttachments({
               </li>
             ))}
         </ul>
+      )}
+
+      {images.length > 0 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="sm" className="self-start" disabled={downloading}>
+              <Image />
+              {t('Bilder im Text speichern ({{count}})', { count: images.length })}
+              <ChevronDown />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="max-h-72 w-72 overflow-y-auto p-1" align="start">
+            {images.map((a) => (
+              <button
+                key={a.partId}
+                type="button"
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted"
+                onClick={() => void saveAttachmentAs(a.partId)}
+              >
+                <Download className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{a.filename || t('Bild')}</span>
+                <span className="text-xs text-muted-foreground">{formatSize(a.sizeBytes)}</span>
+              </button>
+            ))}
+          </PopoverContent>
+        </Popover>
       )}
 
       {/* #236: an invoice of a known company with empty fields; only once downloaded */}

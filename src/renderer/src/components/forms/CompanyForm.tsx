@@ -1,9 +1,10 @@
 import { SearchableSelect } from '@/components/ui/searchable-select'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { FormFooter } from './FormActions'
+import { ImageDropBox } from './ImageDropBox'
 import { FieldShell, FormBody } from './FormFields'
 import { useAppForm } from './appForm'
 import { GenreField } from './GenreField'
@@ -12,7 +13,6 @@ import { ContactFormFields } from './ContactFormFields'
 import { addressDefaults, contactDefaults } from './formDefaults'
 import { trpcReact } from '@/lib/trpc'
 import { toast } from '@/lib/toast'
-import { useFileDrop } from '@/hooks/useFileDrop'
 import { InfoLabel } from '@/components/InfoLabel'
 import { isValidIban } from '../../../../main/payment/epcQr'
 
@@ -47,36 +47,6 @@ interface CompanyFormProps {
   onCancel: () => void
   /** true while the save is running, so the form cannot be sent twice */
   isSubmitting?: boolean
-}
-
-// Resolves a stored relative logo/signature path to a displayable URL
-function LogoPreview({ path }: { path: string }) {
-  const [src, setSrc] = useState<string>('')
-
-  useEffect(() => {
-    let revoked = false
-    if (!path) return
-
-    void window.api.getLogoPath(path).then((result) => {
-      if (result.success && result.dataUrl && !revoked) {
-        setSrc(result.dataUrl)
-      }
-    })
-
-    return () => {
-      revoked = true
-    }
-  }, [path])
-
-  if (!src) return null
-
-  return (
-    <img
-      src={src}
-      alt={t('Firmenlogo')}
-      className="h-16 max-w-32 object-contain rounded border bg-white"
-    />
-  )
 }
 
 export function CompanyForm({
@@ -409,6 +379,7 @@ export function CompanyForm({
                 <ImageDropBox
                   path={signaturePreview}
                   empty={t('Keine Unterschrift')}
+                  alt={t('Unterschrift')}
                   onFile={(path) => void setSignature(path)}
                 />
                 <div className="flex flex-col gap-2">
@@ -439,7 +410,9 @@ export function CompanyForm({
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                {t('Erscheint über der Unterschriftszeile der Band im Auftrittsvertrag.')}
+                {t(
+                  'Wird mit dem Tagesdatum in Auftritts-, Management-, Verlags- und Labelverträge eingesetzt.'
+                )}
               </p>
             </div>
           </>
@@ -567,39 +540,5 @@ export function CompanyForm({
         {company ? t('Speichern') : t('Anlegen')}
       </FormFooter>
     </FormBody>
-  )
-}
-
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'svg'] as const
-
-/** The logo or signature preview; an image dropped onto it replaces it */
-function ImageDropBox({
-  path,
-  empty,
-  onFile
-}: {
-  path: string
-  empty: string
-  onFile: (sourcePath: string) => void
-}) {
-  const { dragging, dropProps } = useFileDrop({
-    extensions: IMAGE_EXTENSIONS,
-    single: true,
-    onFiles: ([file]) => onFile(file)
-  })
-  return (
-    <div
-      className={`rounded ${dragging ? 'ring-2 ring-primary ring-offset-2' : ''}`}
-      title={t('Bild hierher ziehen')}
-      {...dropProps}
-    >
-      {path ? (
-        <LogoPreview path={path} />
-      ) : (
-        <div className="flex h-16 w-32 items-center justify-center rounded border border-dashed px-1 text-center text-xs text-muted-foreground">
-          {dragging ? t('Hier ablegen') : t('{{empty}} · Bild hierher ziehen', { empty })}
-        </div>
-      )}
-    </div>
   )
 }

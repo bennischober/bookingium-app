@@ -67,11 +67,13 @@ const blank = '……………'
 export function PublishingAgreementDocument({
   data,
   lang,
-  letterheadUrl
+  letterheadUrl,
+  companySignatureUrl
 }: {
   data: Data
   lang: DocumentLang
   letterheadUrl?: string
+  companySignatureUrl?: string
 }) {
   const { agreement, band, artist, company } = data
   const terms = agreement.terms
@@ -758,6 +760,7 @@ export function PublishingAgreementDocument({
       <NumberedSections sections={sections} />
 
       <SignatureBlocks
+        lang={lang}
         placeDate={tx('Ort, Datum', 'Place, Date') as string}
         left={{
           role: tx('AUTOR', 'AUTHOR') as string,
@@ -767,7 +770,8 @@ export function PublishingAgreementDocument({
         right={{
           role: tx('VERLAG', 'PUBLISHER') as string,
           name: company?.name ?? '',
-          city: company?.city ?? ''
+          city: company?.city ?? '',
+          signatureUrl: companySignatureUrl
         }}
       />
 

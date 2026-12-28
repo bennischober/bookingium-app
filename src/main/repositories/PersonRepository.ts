@@ -270,6 +270,7 @@ export class PersonRepository {
           last_name: input.lastName,
           birthday: input.birthday,
           notes: input.notes,
+          signature_path: input.signaturePath ?? existingPerson.signature_path,
           address_id: addressId,
           contact_id: contactId,
           updated_at: sql`datetime('now')`

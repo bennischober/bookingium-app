@@ -39,7 +39,8 @@ const single = (candidates: CompanyFacts[]): CompanyFacts | null => {
 /**
  * The company an invoice is from: by VAT id, tax number, IBAN, the e-mail domain (of the
  * invoice or the mail's sender), else the longest company name in the text. Our own companies
- * are never the sender.
+ * are never the sender, and our own domains name nobody: a colleague forwards other firms'
+ * invoices, and a company's contact may have an address of ours.
  */
 export function matchSender(
   facts: {
@@ -63,8 +64,11 @@ export function matchSender(
   const ibans = new Set(facts.ibans.map(ibanKey))
   const byIban = single(others.filter((c) => c.iban && ibans.has(ibanKey(c.iban))))
   if (byIban) return { company: byIban, by: 'iban' }
+  const ownDomains = new Set(companies.filter((c) => own.has(c.id)).flatMap((c) => c.domains))
   const domains = new Set(
-    facts.emails.map(domainOf).filter((domain) => domain && !GENERIC_DOMAINS.has(domain))
+    facts.emails
+      .map(domainOf)
+      .filter((domain) => domain && !GENERIC_DOMAINS.has(domain) && !ownDomains.has(domain))
   )
   const byDomain = single(others.filter((c) => c.domains.some((domain) => domains.has(domain))))
   if (byDomain) return { company: byDomain, by: 'email' }

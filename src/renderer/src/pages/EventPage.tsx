@@ -35,6 +35,7 @@ import { useListSearchActions } from '@/hooks/useListSearchActions'
 import { ListPageHeader, ListToolbar } from '@/components/ListPageHeader'
 import { RowActionButton, RowActions } from '@/components/row-action-button'
 import { EventSelectionActions } from '@/components/event-list/EventSelectionActions'
+import { localIsoDate } from '@/lib/followUps'
 import { keepShownRows } from '@/lib/rowSelection'
 import { isPastEvent, PAST_EVENT_ROW_CLASS } from '@/components/event-list/pastEvent'
 import { STATUS_LABELS, STATUS_STYLES, statusText } from '@/components/event-hub/constants'
@@ -46,6 +47,9 @@ const ALL_STATUSES = 'all'
 type StatusFilter = DealMemoStatus | typeof ALL_STATUSES
 const isStatusFilter = (value: string): value is StatusFilter =>
   value === ALL_STATUSES || DealMemoStatus.safeParse(value).success
+
+type DateFilter = 'all' | 'upcoming'
+const isDateFilter = (value: string): value is DateFilter => value === 'all' || value === 'upcoming'
 
 type EventView = 'list' | 'archive' | 'agency'
 const isEventView = (value: string): value is EventView =>
@@ -71,6 +75,8 @@ export function EventPage() {
     ALL_STATUSES,
     isStatusFilter
   )
+  // Today's show still counts as upcoming, as in the list's greying (isPastEvent)
+  const [dates, setDates] = useListSessionState<DateFilter>('events:dates', 'all', isDateFilter)
   useListSearchActions({
     onCreate: () => setWizardOpen(true),
     onFilter: (filter) => isStatusFilter(filter) && setStatus(filter)
@@ -91,6 +97,7 @@ export function EventPage() {
       search: search || undefined,
       tour: tourKnown ? tour : undefined,
       status: status === ALL_STATUSES ? undefined : status,
+      from: dates === 'upcoming' ? localIsoDate() : undefined,
       ...sortInput
     },
     infiniteListOptions
@@ -308,7 +315,7 @@ export function EventPage() {
           onLoadMore={() => void events.fetchNextPage()}
           sorting={sorting}
           onSortingChange={setSorting}
-          filtered={Boolean(search) || tourKnown || status !== ALL_STATUSES}
+          filtered={Boolean(search) || tourKnown || status !== ALL_STATUSES || dates !== 'all'}
           search={search}
           onSearchChange={setSearch}
           searchPlaceholder={t('Events filtern…')}
@@ -318,6 +325,15 @@ export function EventPage() {
           total={listTotal(events.data)}
           actionButton={
             <ListToolbar createLabel={t('+ Neues Event')} onCreate={() => setWizardOpen(true)}>
+              <Select value={dates} onValueChange={(value) => setDates(value as DateFilter)}>
+                <SelectTrigger className="w-44" aria-label={t('Zeitraum')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('Alle Termine')}</SelectItem>
+                  <SelectItem value="upcoming">{t('Nur zukünftige')}</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={status} onValueChange={(value) => setStatus(value as StatusFilter)}>
                 <SelectTrigger className="w-40" aria-label={t('Status')}>
                   <SelectValue />

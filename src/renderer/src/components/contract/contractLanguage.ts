@@ -19,3 +19,9 @@ export const AGREEMENT_FILE_NAMES: Record<'publishing' | 'label', Record<Documen
   publishing: { de: 'Verlagsvertrag', en: 'Publishing contract' },
   label: { de: 'Eckpunktevereinbarung Label', en: 'Label head of agreement' }
 }
+
+/** Today as a contract prints it: "28.12.2026" / "28 December 2026" */
+export const signingDate = (lang: DocumentLang): string =>
+  lang === 'de'
+    ? new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
