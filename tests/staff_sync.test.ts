@@ -543,6 +543,75 @@ describe('staff bridge', { timeout: 60_000 }, () => {
     expect(getChannel(admin.sqlite, ids.employee.id)?.last_error).toBeNull()
   })
 
+  it("sends the management's signature only with the permission, and never takes one back", async () => {
+    const { admin, ids } = await setUpAdmin()
+    mkdirSync(join(admin.storageDir, 'logos'), { recursive: true })
+    writeFileSync(join(admin.storageDir, 'logos', 'chef.png'), 'signature')
+    writeFileSync(join(admin.storageDir, 'logos', 'firma.png'), 'company signature')
+    const director = as(admin, () => {
+      const person = admin.db
+        .insert(schema.person)
+        .values({ first_name: 'Chef', last_name: 'Beispiel', signature_path: 'logos/chef.png' })
+        .returning()
+        .get()
+      admin.db
+        .insert(schema.company_member)
+        .values({ company_id: ids.agency, person_id: person.id, role: 'Geschäftsführer' })
+        .run()
+      admin.db
+        .update(schema.company)
+        .set({ is_default_for_invoicing: true, signature_path: 'logos/firma.png' })
+        .run()
+      return person.id
+    })
+    const pathOn = (c: Computer, table = 'person', id = director) =>
+      (
+        c.sqlite.prepare(`SELECT signature_path AS p FROM ${table} WHERE id = ?`).get(id) as {
+          p: string
+        }
+      ).p
+    const allow = (allowed: boolean) =>
+      as(admin, () => admin.db.update(schema.employee).set({ may_sign_as_company: allowed }).run())
+    await createChannel(env(admin), ids.employee, staffFolder)
+    const staff = await joinStaff(openComputer('Laptop Erika'))
+    const image = join(staff.storageDir, 'logos', 'chef.png')
+    // the starting point: the person is there, the signature is not
+    expect(pathOn(staff)).toBe('')
+    expect(pathOn(staff, 'company', ids.agency)).toBe('')
+    expect(existsSync(image)).toBe(false)
+    await run(staff)
+
+    // one the employee puts there is not taken
+    as(staff, () =>
+      staff.db
+        .update(schema.person)
+        .set({ signature_path: 'logos/forged.png' })
+        .where(eq(schema.person.id, director))
+        .run()
+    )
+    // nor a role that would lift the protection
+    as(staff, () => staff.db.update(schema.company_member).set({ role: 'Kontakt' }).run())
+    await run(staff)
+    await runChannel(env(admin), ids.employee)
+    expect(pathOn(admin)).toBe('logos/chef.png')
+    expect(count(admin, 'company_member', "role = 'Geschäftsführer'")).toBe(1)
+    await run(staff)
+    expect(pathOn(staff)).toBe('')
+
+    allow(true)
+    await runChannel(env(admin), ids.employee)
+    await run(staff)
+    expect(pathOn(staff)).toBe('logos/chef.png')
+    expect(existsSync(image)).toBe(true)
+
+    allow(false)
+    await runChannel(env(admin), ids.employee)
+    await run(staff)
+    expect(pathOn(staff)).toBe('')
+    expect(existsSync(image)).toBe(false)
+    expect(existsSync(join(admin.storageDir, 'logos', 'chef.png'))).toBe(true)
+  })
+
   it('refuses deleting what is not own and issuing invoices, and puts it back', async () => {
     const { admin, ids } = await setUpAdmin()
     await createChannel(env(admin), ids.employee, staffFolder)

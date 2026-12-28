@@ -1,0 +1,2 @@
+ALTER TABLE `company` ADD `signatory_person_id` integer REFERENCES person(id) ON DELETE set null;--> statement-breakpoint
+ALTER TABLE `employee` ADD `may_sign_as_company` integer DEFAULT false NOT NULL;

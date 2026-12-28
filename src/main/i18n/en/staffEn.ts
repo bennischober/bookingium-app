@@ -28,6 +28,16 @@ export const staffEn: Record<string, string> = {
   // Einstellungen › Daten › Mitarbeiter
   'Jeder Mitarbeiter bekommt einen eigenen Abgleich-Ordner, den dieser Computer nur mit freigegebenen Daten füllt: die für ihn freigegebenen Kontakte, die Events freigegebener Bands mit Club, Veranstalter und Hotel, und was einzeln freigegeben ist. Was er anlegt oder ändert, kommt in die Datenbank der Firma. Rechnungen legt er nur als Entwurf an, löschen kann er nur Eigenes.':
     "Each staff member gets a sync folder of their own, which this computer fills with shared data only: the contacts shared with them, the events of shared bands with club, promoter and hotel, and whatever is shared individually. What they create or change goes into the company's database. They create invoices as drafts only and can only delete their own entries.",
+  'Darf mit der Unterschrift der Geschäftsführung unterschreiben':
+    "May sign with the management's signature",
+  'Erlaubnis konnte nicht gespeichert werden': 'The permission could not be saved',
+  'Verträge unterschreiben als': 'Sign contracts as',
+  Geschäftsführung: 'Management',
+  'Niemand, von Hand': 'Nobody, by hand',
+  'Für diese Person ist noch keine Unterschrift hinterlegt: unter Personen › Bearbeiten hochladen.':
+    'No signature is stored for this person yet: upload it under People › Edit.',
+  'Wählen Sie Ihren eigenen Eintrag. Die Unterschrift der Geschäftsführung steht nur zur Verfügung, wenn ein Admin sie erlaubt.':
+    "Choose your own entry. The management's signature is only available when an admin allows it.",
   'Kontakte aus Liste freigeben…': 'Share contacts from a list…',
   'Eine Excel- oder CSV-Liste mit Kontakten: vorhandene werden erkannt, fehlende angelegt, alle für den Mitarbeiter freigegeben.':
     'An Excel or CSV list of contacts: existing ones are recognised, missing ones created, all shared with the staff member.',

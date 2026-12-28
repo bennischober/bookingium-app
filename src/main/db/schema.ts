@@ -153,7 +153,8 @@ export const person = sqliteTable(
     // Kundennummer, given on the first issued invoice to this customer (or entered, e.g. from
     // DATEV); one number space across companies, bands and persons
     customer_number: integer('customer_number'),
-    // Image of the signature, printed on the person's travel expense reports
+    // Image of the signature, printed on the person's travel expense reports and on the
+    // contracts of the company they sign for (company.signatory_person_id)
     signature_path: text('signature_path').default('').notNull(),
     created_at: text('created_at')
       .default(sql`(datetime('now'))`)
@@ -184,6 +185,10 @@ export const company = sqliteTable(
     register_court: text('register_court').default('').notNull(),
     logo_path: text('logo_path').default('').notNull(),
     signature_path: text('signature_path').default('').notNull(),
+    // Who signs for the company: contracts carry this person's signature instead of signature_path
+    signatory_person_id: integer('signatory_person_id').references(() => person.id, {
+      onDelete: 'set null'
+    }),
     ksk_number: text('ksk_number').default('').notNull(),
     // Own companies: the legal form (LegalForm, '' = not given) and the VAT regime (VatRegime);
     // with the address's country they decide the invoice's legal lines and default VAT
@@ -2222,6 +2227,10 @@ export const employee = sqliteTable(
     id_prefix: integer('id_prefix').notNull(),
     // The sync device id of the admin computer serving the employee's folder
     bridge_device: text('bridge_device').notNull().default(''),
+    // May sign with the management's signature: only then does it reach their computer
+    may_sign_as_company: integer('may_sign_as_company', { mode: 'boolean' })
+      .default(false)
+      .notNull(),
     // Access taken away: the folder is no longer served, the computer clears its data
     revoked_at: text('revoked_at'),
     created_at: text('created_at')

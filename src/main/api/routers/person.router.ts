@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { initTRPC } from '@trpc/server'
 import { container } from 'tsyringe'
 import { PersonService } from '../../services/PersonService'
+import { requireAdminForManagement } from '../access'
 import { PersonMapper } from '../mappers/person.mapper'
 import { CreatePersonInput, UpdatePersonInput } from '../schemas/person.schema'
 import { PaginationInput } from '../schemas/base.schema'
@@ -40,6 +41,10 @@ export const personRouter = t.router({
   }),
 
   update: t.procedure.input(UpdatePersonInput).mutation(async ({ input }) => {
+    if (input.signaturePath !== undefined) {
+      const stored = await personService.getPersonById(input.id)
+      if (stored?.signature_path !== input.signaturePath) requireAdminForManagement(input.id)
+    }
     const person = await personService.updatePerson(input)
     return PersonMapper.toDto(person)
   }),

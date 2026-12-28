@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { SearchableSelect } from '@/components/ui/searchable-select'
 import { staffPinProblem } from './staffPin'
 import type { AccessStatusDto } from '../../../../main/api/schemas/access.schema'
 import { t } from '../../../../main/i18n/translate'
@@ -35,7 +37,11 @@ export function StaffAccessCard() {
   const [pinDialog, setPinDialog] = useState<PinDialog>(null)
   const [pin, setPin] = useState('')
 
-  const apply = (next: AccessStatusDto) => utils.access.status.setData(undefined, next)
+  const apply = (next: AccessStatusDto) => {
+    utils.access.status.setData(undefined, next)
+    // Loaded contracts still carry the signature of before
+    void utils.invalidate()
+  }
 
   const unlock = trpcReact.access.unlock.useMutation({
     onSuccess: (next) => {
@@ -158,6 +164,7 @@ export function StaffAccessCard() {
             </div>
           </div>
         )}
+        {status?.staffMode && <StaffSignature locked={status.locked} />}
         <p className="text-xs text-muted-foreground">
           {t(
             'Die Daten selbst liegen weiterhin vollständig auf diesem Computer. Einzelne Einträge (Events, Verträge, Abrechnungen, Dokumente) lassen sich auf ihrer Seite über das Mitarbeiter-Symbol freigeben oder verbergen.'
@@ -179,6 +186,63 @@ export function StaffAccessCard() {
         />
       )}
     </Card>
+  )
+}
+
+/** Locked: whose signature goes onto contracts here. Unlocked: whether the management's may. */
+function StaffSignature({ locked }: { locked: boolean }) {
+  const utils = trpcReact.useUtils()
+  const signature = trpcReact.access.signature.useQuery(undefined, { staleTime: 0 })
+  const persons = trpcReact.person.getListItems.useQuery(undefined, { enabled: locked })
+  const options = {
+    onSuccess: () => void utils.invalidate(),
+    onError: showError
+  }
+  const setOwn = trpcReact.access.setOwnSignature.useMutation(options)
+  const setMaySign = trpcReact.access.setStaffMaySign.useMutation(options)
+  const data = signature.data
+  if (!data) return null
+
+  if (!locked)
+    return (
+      <div className="flex items-center gap-3">
+        <Switch
+          id="staff-may-sign"
+          checked={data.staffMaySign}
+          disabled={setMaySign.isPending}
+          onCheckedChange={(allowed) => setMaySign.mutate(allowed)}
+        />
+        <Label htmlFor="staff-may-sign">
+          {t('Darf mit der Unterschrift der Geschäftsführung unterschreiben')}
+        </Label>
+      </div>
+    )
+
+  return (
+    <div className="space-y-1">
+      <Label htmlFor="staff-own-signature">{t('Verträge unterschreiben als')}</Label>
+      <SearchableSelect
+        id="staff-own-signature"
+        value={data.ownPersonId}
+        onChange={(id) => setOwn.mutate(id)}
+        options={(persons.data ?? []).map((person) => ({
+          value: person.id,
+          label: `${person.firstName} ${person.lastName}`.trim()
+        }))}
+        noneLabel={data.companyAvailable ? t('Geschäftsführung') : t('Niemand, von Hand')}
+        searchPlaceholder={t('Person suchen…')}
+        disabled={setOwn.isPending}
+      />
+      <p className="text-xs text-muted-foreground">
+        {data.ownPersonId !== null && !data.ownHasImage
+          ? t(
+              'Für diese Person ist noch keine Unterschrift hinterlegt: unter Personen › Bearbeiten hochladen.'
+            )
+          : t(
+              'Wählen Sie Ihren eigenen Eintrag. Die Unterschrift der Geschäftsführung steht nur zur Verfügung, wenn ein Admin sie erlaubt.'
+            )}
+      </p>
+    </div>
   )
 }
 

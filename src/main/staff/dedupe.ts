@@ -10,6 +10,7 @@
 // takes back their copy, so nobody keeps a duplicate.
 //
 // Bands are left alone: sharing a band shares its booking work, which needs an admin's decision.
+import { managementPersonIds } from './management'
 import type { MergeCandidateDto, MergeInput, MergeKind } from '../api/schemas/merge.schema'
 import { quoteIdent as q, type Sqlite } from '../sync/store'
 import { isOwnKey, type StaffContext } from './policy'
@@ -105,6 +106,9 @@ export function mergeStaffDuplicates(
     if (!sqlite.prepare(`SELECT 1 FROM ${q(kind)} WHERE id = ?`).get(id)) continue
     const keepId = original(sqlite, ctx, kind, id, merger)
     if (keepId === null) continue
+    // A merge fills empty fields: an employee must not hand the management a signature this way
+    if (kind === 'person' && managementPersonIds(sqlite).has(keepId))
+      sqlite.prepare("UPDATE person SET signature_path = '' WHERE id = ?").run(id)
     merger.merge({ kind, keepId, dropId: id, take: [] })
     merger.share(kind, keepId)
     merged++

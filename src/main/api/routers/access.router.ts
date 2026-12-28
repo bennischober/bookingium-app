@@ -1,17 +1,21 @@
 import { initTRPC, TRPCError } from '@trpc/server'
 import { container } from 'tsyringe'
+import { z } from 'zod'
 import { AccessError, AccessService } from '../../services/AccessService'
+import { SignatureService } from '../../services/SignatureService'
 import {
   EnableStaffAccessInput,
   SetStaffPinInput,
   UnlockStaffAccessInput,
-  type AccessStatusDto
+  type AccessStatusDto,
+  type SignatureStatusDto
 } from '../schemas/access.schema'
 
 const t = initTRPC.create()
 const service = container.resolve(AccessService)
+const signatures = container.resolve(SignatureService)
 
-function run(action: () => AccessStatusDto): AccessStatusDto {
+function run<T>(action: () => T): T {
   try {
     return action()
   } catch (error) {
@@ -39,5 +43,16 @@ export const accessRouter = t.router({
     .input(UnlockStaffAccessInput)
     .mutation(({ input }) => run(() => service.unlock(input.pin))),
 
-  lock: t.procedure.mutation(() => run(() => service.lock()))
+  lock: t.procedure.mutation(() => run(() => service.lock())),
+
+  /** Whose signature staff access on this computer uses */
+  signature: t.procedure.query((): SignatureStatusDto => signatures.status()),
+
+  setOwnSignature: t.procedure
+    .input(z.number().nullable())
+    .mutation(({ input }) => run(() => signatures.setOwnPerson(input))),
+
+  setStaffMaySign: t.procedure
+    .input(z.boolean())
+    .mutation(({ input }) => run(() => signatures.setStaffMaySign(input)))
 })

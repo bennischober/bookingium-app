@@ -5,7 +5,7 @@ import { saveContactEmails, withContactEmails } from './contactEmails'
 import { deleteUnusedCompanions } from './companions'
 import { deleteUnusedGenres, withGenres, writeGenres } from './genres'
 import { db } from '../db'
-import { company, address, contact, bank, band, invoice } from '../db/schema'
+import { company, address, contact, bank, band, invoice, person } from '../db/schema'
 import { CreateCompanyInput, UpdateCompanyInput } from '../api/schemas/company.schema'
 import { PaginationInput } from '../api/schemas/base.schema'
 import { assertCustomerNumberFree } from './customerNumbers'
@@ -444,6 +444,10 @@ export class CompanyRepository {
           register_court: input.registerCourt ?? existingCompany.register_court,
           logo_path: input.logoPath ?? existingCompany.logo_path,
           signature_path: input.signaturePath ?? existingCompany.signature_path,
+          signatory_person_id:
+            input.signatoryPersonId !== undefined
+              ? input.signatoryPersonId
+              : existingCompany.signatory_person_id,
           ksk_number: input.kskNumber ?? existingCompany.ksk_number,
           legal_form: input.legalForm ?? existingCompany.legal_form,
           vat_regime: input.vatRegime ?? existingCompany.vat_regime,
@@ -471,6 +475,20 @@ export class CompanyRepository {
         })
         .where(eq(company.id, input.id))
         .run()
+      // Only for the main company, whose changes are closed in staff access
+      if (
+        existingCompany.is_default_for_invoicing &&
+        input.signatoryPersonId &&
+        input.signatorySignaturePath !== undefined
+      ) {
+        tx.update(person)
+          .set({
+            signature_path: input.signatorySignaturePath,
+            updated_at: sql`datetime('now')`
+          })
+          .where(eq(person.id, input.signatoryPersonId))
+          .run()
+      }
       if (input.genres !== undefined) writeGenres(tx, 'company', input.id, input.genres)
       deleteUnusedCompanions(tx, existingCompany)
 

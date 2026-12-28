@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { FormFooter } from './FormActions'
-import { ImageDropBox } from './ImageDropBox'
+import { ImageDropBox, PDF_IMAGE_EXTENSIONS } from './ImageDropBox'
 import { FieldShell, FormBody } from './FormFields'
 import { useAppForm } from './appForm'
 import { GenreField } from './GenreField'
@@ -67,11 +67,42 @@ export function CompanyForm({
   // settings) only. That company always exists already, so a picked image is uploaded at once.
   const isMainCompany = company?.isDefaultForInvoicing === true
 
+  // With a signatory the signature is the person's; without one it is the company's own image
+  const [signatoryId, setSignatoryId] = useState<number | null>(company?.signatoryPersonId ?? null)
+  /** An image chosen for the signatory here ('' removes it), stored on save; null: unchanged */
+  const [signatoryImage, setSignatoryImage] = useState<string | null>(null)
+  const members = trpcReact.relation.getCompanyMembers.useQuery(
+    { companyId: company?.id ?? 0 },
+    { enabled: isMainCompany }
+  )
+  const signatory = trpcReact.person.getById.useQuery(
+    { id: signatoryId ?? 0 },
+    { enabled: signatoryId !== null, staleTime: 0 }
+  )
+  const shownSignature =
+    signatoryId === null
+      ? signaturePreview
+      : (signatoryImage ?? signatory.data?.signaturePath ?? '')
+  // The travel expense report cannot embed an SVG
+  const canAdoptImage =
+    signatoryId !== null &&
+    signatory.isSuccess &&
+    !shownSignature &&
+    /\.(png|jpe?g)$/i.test(signaturePreview)
+
   /** Copies the chosen or dropped image into the storage folder; returns its relative path */
-  const uploadImage = async (sourcePath: string, fallbackName: string): Promise<string | null> => {
+  const uploadImage = async (
+    sourcePath: string,
+    fallbackName: string,
+    personId: number | null = null
+  ): Promise<string | null> => {
     if (!company) return null
-    const fileName = sourcePath.split(/[\\/]/).pop() || fallbackName
-    const upload = await window.api.uploadLogo(company.id, sourcePath, fileName)
+    const name = sourcePath.split(/[\\/]/).pop() || fallbackName
+    const upload = await window.api.uploadLogo(
+      personId ?? company.id,
+      sourcePath,
+      personId ? `person_${name}` : name
+    )
     if (!upload.success || !upload.relativePath) {
       toast.error(t('Bild konnte nicht übernommen werden'), { description: upload.error })
       return null
@@ -94,10 +125,10 @@ export function CompanyForm({
   }
 
   const setSignature = async (sourcePath: string | null) => {
-    const path = sourcePath ? await uploadImage(sourcePath, 'signature') : null
-    if (path) {
-      setSignaturePreview(path)
-    }
+    const path = sourcePath ? await uploadImage(sourcePath, 'signature', signatoryId) : null
+    if (!path) return
+    if (signatoryId) setSignatoryImage(path)
+    else setSignaturePreview(path)
   }
 
   const form = useAppForm({
@@ -145,7 +176,10 @@ export function CompanyForm({
             customerNumber,
             id: company.id,
             logoPath: logoPreview,
-            signaturePath: signaturePreview
+            // Taken over by the signatory: the file has one owner, so the company lets go of it
+            signaturePath: signatoryImage === signaturePreview ? '' : signaturePreview,
+            signatoryPersonId: signatoryId,
+            signatorySignaturePath: signatoryImage ?? undefined
           }
         : { ...rest, ...legal, customerNumber }
       onSubmit(payload as z.infer<typeof CreateCompanyInput> & { id?: number })
@@ -367,19 +401,44 @@ export function CompanyForm({
             </div>
 
             <div className="space-y-2">
-              <Label>{t('Unterschrift für Verträge (optional)')}</Label>
+              <Label htmlFor="signatoryPersonId">{t('Unterschrift für Verträge (optional)')}</Label>
+              <SearchableSelect
+                id="signatoryPersonId"
+                value={signatoryId}
+                onChange={(personId) => {
+                  setSignatoryId(personId)
+                  setSignatoryImage(null)
+                }}
+                options={(members.data ?? []).map((member) => ({
+                  value: member.personId,
+                  label: member.personName.trim(),
+                  hint: member.role
+                }))}
+                noneLabel={t('Keine Person, nur ein Bild')}
+                searchPlaceholder={t('Person suchen…')}
+                disabled={isSubmitting}
+              />
+              {members.data?.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t(
+                    'Zur Auswahl stehen die Ansprechpartner dieser Firma. Noch ist keiner eingetragen.'
+                  )}
+                </p>
+              )}
               <input
                 ref={signatureInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/svg+xml"
+                accept={signatoryId ? 'image/png,image/jpeg' : 'image/png,image/jpeg,image/svg+xml'}
                 className="hidden"
                 onChange={(e) => void setSignature(pickedPath(e))}
               />
               <div className="flex items-center gap-3">
                 <ImageDropBox
-                  path={signaturePreview}
+                  key={shownSignature}
+                  path={shownSignature}
                   empty={t('Keine Unterschrift')}
                   alt={t('Unterschrift')}
+                  extensions={signatoryId ? PDF_IMAGE_EXTENSIONS : undefined}
                   onFile={(path) => void setSignature(path)}
                 />
                 <div className="flex flex-col gap-2">
@@ -391,15 +450,27 @@ export function CompanyForm({
                   >
                     {t('Bild auswählen…')}
                   </Button>
-                  {signaturePreview && (
+                  {canAdoptImage && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSignatoryImage(signaturePreview)}
+                    >
+                      {t('Bisheriges Firmenbild übernehmen')}
+                    </Button>
+                  )}
+                  {shownSignature && (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       onClick={async () => {
-                        if (company && signaturePreview) {
-                          await window.api.deleteLogo(signaturePreview)
+                        if (signatoryId) {
+                          setSignatoryImage('')
+                          return
                         }
+                        await window.api.deleteLogo(signaturePreview)
                         setSignaturePreview('')
                         form.setFieldValue('signaturePath', '')
                       }}
@@ -412,7 +483,9 @@ export function CompanyForm({
               <p className="text-xs text-muted-foreground">
                 {t(
                   'Wird mit dem Tagesdatum in Auftritts-, Management-, Verlags- und Labelverträge eingesetzt.'
-                )}
+                )}{' '}
+                {signatoryId !== null &&
+                  t('Das Bild gehört zur Person und steht auch auf ihren Reisekostenabrechnungen.')}
               </p>
             </div>
           </>

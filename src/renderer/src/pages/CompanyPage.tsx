@@ -70,7 +70,11 @@ export function CompanyPage() {
     noun: t('Firma'),
     label: (company: CompanyDto) => company.name,
     deleteInput: (company) => ({ id: company.id }),
-    onSaved: formSheet.close
+    onSaved: () => {
+      // The signature chosen in the company form is stored with the person
+      void utils.person.invalidate()
+      formSheet.close()
+    }
   })
 
   // Table columns

@@ -1,8 +1,10 @@
 // Contract parties shared by the concert contract and the management
 // contract: a company with address, contact and bank as a ContractParty.
+import { container } from 'tsyringe'
 import { asc, eq } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
+import { SignatureService } from '../services/SignatureService'
 import type { ContractParty } from '../api/schemas/contract.schema'
 
 type CompanyRow = typeof schema.company.$inferSelect
@@ -35,8 +37,7 @@ export function toParty(
     accountHolder: bank?.account_holder ?? '',
     iban: bank?.iban ?? '',
     bic: bank?.bic ?? '',
-    // Logo and signature belong to the main company only; a stale one elsewhere is ignored
-    signaturePath: company.is_default_for_invoicing ? company.signature_path : '',
+    signaturePath: container.resolve(SignatureService).onContract(company),
     representative
   }
 }

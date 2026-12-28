@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { injectable } from 'tsyringe'
 import { db } from '../db'
 import { schema } from '../db/schema'
@@ -191,6 +191,15 @@ export class RelationRepository {
     return this.fetchCompanyMember(input.id)
   }
 
+  /** The person behind a contact of a company; undefined when it is gone */
+  companyMemberPersonId(id: number): number | undefined {
+    return db
+      .select({ personId: schema.company_member.person_id })
+      .from(schema.company_member)
+      .where(eq(schema.company_member.id, id))
+      .get()?.personId
+  }
+
   /** Re-selects a company member row with company name and person name resolved. */
   private async fetchCompanyMember(id: number) {
     const rows = await db
@@ -212,7 +221,25 @@ export class RelationRepository {
   }
 
   async removeCompanyMember(id: number) {
-    await db.delete(schema.company_member).where(eq(schema.company_member.id, id))
+    db.transaction((tx) => {
+      const member = tx
+        .delete(schema.company_member)
+        .where(eq(schema.company_member.id, id))
+        .returning()
+        .get()
+      // Whoever left the company no longer signs for it
+      if (member) {
+        tx.update(schema.company)
+          .set({ signatory_person_id: null })
+          .where(
+            and(
+              eq(schema.company.id, member.company_id),
+              eq(schema.company.signatory_person_id, member.person_id)
+            )
+          )
+          .run()
+      }
+    })
   }
 
   // ========================================

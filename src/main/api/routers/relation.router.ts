@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { initTRPC } from '@trpc/server'
 import { container } from 'tsyringe'
 import { RelationService } from '../../services/RelationService'
+import { requireAdminForManagement } from '../access'
 import { RelationMapper } from '../mappers/relation.mapper'
 import {
   CreateBandMemberInput,
@@ -15,6 +16,12 @@ import {
 
 const t = initTRPC.create()
 const relationService = container.resolve(RelationService)
+
+/** Role and membership decide whose signature is the management's: closed in staff access */
+function requireAdminForManagementMember(memberId: number): void {
+  const personId = relationService.companyMemberPersonId(memberId)
+  if (personId !== undefined) requireAdminForManagement(personId)
+}
 
 export const relationRouter = t.router({
   // ========================================
@@ -65,11 +72,13 @@ export const relationRouter = t.router({
   }),
 
   updateCompanyMember: t.procedure.input(UpdateCompanyMemberInput).mutation(async ({ input }) => {
+    requireAdminForManagementMember(input.id)
     const member = await relationService.updateCompanyMember(input)
     return RelationMapper.toCompanyMemberDto(member)
   }),
 
   removeCompanyMember: t.procedure.input(DeleteMemberInput).mutation(async ({ input }) => {
+    requireAdminForManagementMember(input.id)
     await relationService.removeCompanyMember(input.id)
   }),
 

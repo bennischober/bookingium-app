@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { ImportDialog } from '@/components/import/ImportDialog'
 import type { EmployeeDto } from '../../../../main/api/schemas/staff.schema'
 import { t } from '../../../../main/i18n/translate'
@@ -49,6 +50,10 @@ export function EmployeesCard() {
   const remove = trpcReact.staff.remove.useMutation({
     onSuccess: refresh,
     onError: showError(t('Mitarbeiter konnte nicht entfernt werden'))
+  })
+  const setMaySign = trpcReact.staff.setMaySign.useMutation({
+    onSuccess: refresh,
+    onError: showError(t('Erlaubnis konnte nicht gespeichert werden'))
   })
   const employees = list.data ?? []
 
@@ -88,6 +93,21 @@ export function EmployeesCard() {
                   )}
                   {employee.lastError && (
                     <p className="text-xs text-destructive">{employee.lastError}</p>
+                  )}
+                  {!employee.revokedAt && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <Switch
+                        id={`may-sign-${employee.id}`}
+                        checked={employee.maySignAsCompany}
+                        disabled={setMaySign.isPending}
+                        onCheckedChange={(allowed) =>
+                          setMaySign.mutate({ id: employee.id, allowed })
+                        }
+                      />
+                      <Label htmlFor={`may-sign-${employee.id}`} className="font-normal">
+                        {t('Darf mit der Unterschrift der Geschäftsführung unterschreiben')}
+                      </Label>
+                    </div>
                   )}
                 </div>
                 <div className="flex shrink-0 gap-2">
