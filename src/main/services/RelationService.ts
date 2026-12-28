@@ -50,6 +50,10 @@ export class RelationService {
     return await this.relationRepository.addCompanyMember(input)
   }
 
+  companyMemberPersonId(id: number) {
+    return this.relationRepository.companyMemberPersonId(id)
+  }
+
   async updateCompanyMember(input: UpdateCompanyMemberInput) {
     return await this.relationRepository.updateCompanyMember(input)
   }

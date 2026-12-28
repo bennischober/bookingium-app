@@ -32,3 +32,15 @@ export const AccessStatusDto = z.object({
   retryAfterSeconds: z.number().int().min(0)
 })
 export type AccessStatusDto = z.infer<typeof AccessStatusDto>
+
+/** Whose signature this computer puts onto contracts in staff access */
+export const SignatureStatusDto = z.object({
+  /** The employee working here, null for nobody named */
+  ownPersonId: z.number().nullable(),
+  ownHasImage: z.boolean(),
+  /** The management's signature exists and may be used here */
+  companyAvailable: z.boolean(),
+  /** Set by an admin: staff access on this computer may sign with the management's signature */
+  staffMaySign: z.boolean()
+})
+export type SignatureStatusDto = z.infer<typeof SignatureStatusDto>

@@ -1,6 +1,7 @@
 import { initTRPC, TRPCError } from '@trpc/server'
 import { container } from 'tsyringe'
 import { z } from 'zod'
+import { requireAdminForManagement } from '../access'
 import { MergeService } from '../../services/MergeService'
 import {
   MergeCandidatesInput,
@@ -42,6 +43,11 @@ export const mergeRouter = t.router({
   }),
 
   merge: t.procedure.input(MergeInput).mutation(({ input }): { id: number } => {
+    // a merge hands the signature on
+    if (input.kind === 'person') {
+      requireAdminForManagement(input.keepId)
+      requireAdminForManagement(input.dropId)
+    }
     try {
       return { id: service.merge(input) }
     } catch (error) {

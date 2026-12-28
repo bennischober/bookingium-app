@@ -50,6 +50,8 @@ export const EmployeeDto = z.object({
   lastChangeAt: z.string().nullable(),
   // The employee's computer joined the folder
   joined: z.boolean(),
+  // May sign contracts with the management's signature
+  maySignAsCompany: z.boolean(),
   lastError: z.string().nullable()
 })
 export type EmployeeDto = z.infer<typeof EmployeeDto>
@@ -59,6 +61,9 @@ export const CreateEmployeeInput = z.object({
   folder: z.string().min(1)
 })
 export type CreateEmployeeInput = z.infer<typeof CreateEmployeeInput>
+
+export const SetMaySignInput = z.object({ id: z.number(), allowed: z.boolean() })
+export type SetMaySignInput = z.infer<typeof SetMaySignInput>
 
 export const StaffGrantTarget = z.object({ entity: StaffGrantEntity, entityId: z.number() })
 export type StaffGrantTarget = z.infer<typeof StaffGrantTarget>

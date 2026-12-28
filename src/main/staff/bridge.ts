@@ -364,13 +364,14 @@ function filterCopy(dbFile: string, view: StaffView, files: Map<string, string>)
             remove.run(row[key])
             continue
           }
-          const emptied = Object.keys(row).filter((c) => row[c] !== null && shown[c] === null)
-          if (emptied.length > 0)
+          // hidden references are emptied, withheld signatures blanked
+          const changed = Object.keys(row).filter((c) => row[c] !== shown[c])
+          if (changed.length > 0)
             copy
               .prepare(
-                `UPDATE ${q(table)} SET ${emptied.map((c) => `${q(c)} = NULL`).join(', ')} WHERE ${q(key)} = ?`
+                `UPDATE ${q(table)} SET ${changed.map((c) => `${q(c)} = ?`).join(', ')} WHERE ${q(key)} = ?`
               )
-              .run(row[key])
+              .run(...changed.map((c) => shown[c]), row[key])
         }
       }
     })()

@@ -37,6 +37,7 @@ export class CompanyMapper {
       registerCourt: entity.register_court,
       logoPath: entity.logo_path,
       signaturePath: entity.signature_path,
+      signatoryPersonId: entity.signatory_person_id,
       kskNumber: entity.ksk_number,
       legalForm: LegalForm.catch('').parse(entity.legal_form),
       vatRegime: VatRegime.catch('regular').parse(entity.vat_regime),

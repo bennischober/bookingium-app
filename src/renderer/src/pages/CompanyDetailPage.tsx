@@ -272,7 +272,11 @@ export default function CompanyDetailPage() {
     noun: t('Firma'),
     label: (company: CompanyDto) => company.name,
     deleteInput: (company) => ({ id: company.id }),
-    onSaved: sheet.close,
+    onSaved: () => {
+      // The signature chosen in the company form is stored with the person
+      void utils.person.invalidate()
+      sheet.close()
+    },
     onDeleted: () => navigate({ to: '/companies' })
   })
 

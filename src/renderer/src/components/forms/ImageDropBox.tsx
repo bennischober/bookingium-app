@@ -29,6 +29,8 @@ function LogoPreview({ path, alt }: { path: string; alt: string }) {
 }
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'svg'] as const
+/** What a PDF can embed (the travel expense report) */
+export const PDF_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg'] as const
 
 /** The logo or signature preview; an image dropped onto it replaces it */
 export function ImageDropBox({

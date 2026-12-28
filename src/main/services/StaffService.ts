@@ -18,6 +18,7 @@ import { SyncService } from './SyncService'
 import type {
   CreateEmployeeInput,
   EmployeeDto,
+  SetMaySignInput,
   SetStaffGrantInput,
   StaffGrantChoice,
   StaffGrantStateDto,
@@ -69,6 +70,7 @@ export class StaffService {
           createdAt: row.created_at,
           lastChangeAt: channel?.last_change_at ?? null,
           joined,
+          maySignAsCompany: row.may_sign_as_company,
           lastError: channel?.last_error ?? null
         }
       })
@@ -138,6 +140,16 @@ export class StaffService {
       name: row.name,
       idPrefix: row.id_prefix
     })
+  }
+
+  /** Lets the employee sign with the management's signature, or takes it away again */
+  setMaySign({ id, allowed }: SetMaySignInput): void {
+    this.get(id)
+    db.update(schema.employee)
+      .set({ may_sign_as_company: allowed, updated_at: sql`datetime('now')` })
+      .where(eq(schema.employee.id, id))
+      .run()
+    this.sync.nudge()
   }
 
   private get(id: number): EmployeeRow {

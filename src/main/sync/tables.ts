@@ -39,7 +39,10 @@ export const LOCAL_SETTING_KEYS: readonly string[] = [
   'mailAccountAddresses',
   'staffMode',
   'staffPin',
-  'staffDevice'
+  'staffDevice',
+  // whose signature staff access on this computer uses
+  'ownSignaturePersonId',
+  'staffMaySignAsCompany'
 ]
 /** app_setting key prefixes of per-mail-account cursors (local accounts) */
 export const LOCAL_SETTING_PREFIXES: readonly string[] = [

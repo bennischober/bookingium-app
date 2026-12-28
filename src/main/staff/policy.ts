@@ -18,11 +18,14 @@
 //   any record can be marked internal.
 // - What the employee created is always theirs to see (its id is in their range).
 // - Shared records may be changed, only own ones deleted. Invoices stay drafts.
+// - The management's signature only goes to employees who may sign with it, and is never taken
+//   back from them (management.ts).
 //
 // A table without a rule here is never sent: tests/staff_policy.test.ts fails for a new table
 // until it gets one.
 import { idRange } from '../sync/ids'
 import { isLocalSettingKey, STORAGE_PATH_COLUMNS } from '../sync/tables'
+import { managementPersonIds } from './management'
 import {
   foreignKeys,
   keyColumn,
@@ -455,7 +458,22 @@ export function computeStaffView(sqlite: Sqlite, ctx: StaffContext): StaffView {
   }
 
   redact(view, tableFacts)
+  withholdSignatures(sqlite, ctx, view)
   return view
+}
+
+/** Without the permission the management's signature stays here, the image file included */
+function withholdSignatures(sqlite: Sqlite, ctx: StaffContext, view: StaffView): void {
+  const allowed = sqlite
+    .prepare('SELECT 1 FROM employee WHERE id = ? AND may_sign_as_company = 1')
+    .get(ctx.employeeId)
+  if (allowed) return
+  const blank = (table: string, id: unknown) => {
+    const row = view.get(table)?.get(String(id))
+    if (row?.signature_path) view.get(table)!.set(String(id), { ...row, signature_path: '' })
+  }
+  for (const id of view.get('company')?.keys() ?? []) blank('company', id)
+  for (const id of managementPersonIds(sqlite)) blank('person', id)
 }
 
 /**
@@ -551,7 +569,16 @@ export function checkStaffChange(
   if (table === 'company' && !own && isOwnCompany(sqlite, key))
     return { ok: false, reason: 'Die eigene Firma ändert nur ein Admin' }
 
+  // roles there decide whose signature is the management's
+  if (table === 'company_member' && op === 'u') {
+    const companyId = currentRow(sqlite, table, key)?.company_id
+    if (!own && companyId != null && isOwnCompany(sqlite, String(companyId)))
+      return { ok: false, reason: 'Die eigene Firma ändert nur ein Admin' }
+  }
+
   const values = { ...(change.c ?? {}) }
+  if (table === 'person' && managementPersonIds(sqlite).has(Number(key)))
+    delete values.signature_path
   if (!own && sent) {
     // columns emptied in the employee's copy hide a reference: never taken back from there
     const actual = currentRow(sqlite, table, key)

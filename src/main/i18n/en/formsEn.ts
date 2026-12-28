@@ -61,10 +61,15 @@ export const formsEn: Record<string, string> = {
   Unterschrift: 'Signature',
   'Wird mit dem Tagesdatum in Auftritts-, Management-, Verlags- und Labelverträge eingesetzt.':
     "Inserted with today's date in performance, management, publishing and label contracts.",
-  'Unterschrift für Reisekostenabrechnungen (optional)':
-    'Signature for travel expense reports (optional)',
-  'PNG oder JPG. Wird mit dem Tagesdatum in die Reisekostenabrechnungen dieser Person eingesetzt.':
-    "PNG or JPG. Inserted with today's date in this person's travel expense reports.",
+  'Unterschrift (optional)': 'Signature (optional)',
+  'Keine Person, nur ein Bild': 'No person, just an image',
+  'Zur Auswahl stehen die Ansprechpartner dieser Firma. Noch ist keiner eingetragen.':
+    'You can choose from the contacts of this company. None has been added yet.',
+  'Bisheriges Firmenbild übernehmen': 'Use the current company image',
+  'Das Bild gehört zur Person und steht auch auf ihren Reisekostenabrechnungen.':
+    'The image belongs to the person and is also used on their travel expense reports.',
+  'PNG oder JPG. Steht mit dem Tagesdatum auf den Reisekostenabrechnungen dieser Person und auf Verträgen der Firma, für die sie unterschreibt.':
+    "PNG or JPG. Printed with today's date on this person's travel expense reports and on contracts of the company they sign for.",
   'Logo und Unterschrift gibt es nur bei der Standardfirma für Rechnungen (Einstellungen).':
     'Logo and signature are only available for the default company for invoices (Settings).',
   'Ansprechpartner für Rechnungen (optional)': 'Invoice contact (optional)',

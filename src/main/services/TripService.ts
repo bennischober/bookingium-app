@@ -3,6 +3,7 @@ import { inject, injectable } from 'tsyringe'
 import { TripRepository } from '../repositories/TripRepository'
 import { ReceiptRepository } from '../repositories/ReceiptRepository'
 import { ReceiptService } from './ReceiptService'
+import { SignatureService } from './SignatureService'
 import {
   DOMESTIC_RATES,
   tripAllowances,
@@ -37,7 +38,8 @@ export class TripService {
   constructor(
     @inject(TripRepository) private repository: TripRepository,
     @inject(ReceiptRepository) private receiptRepository: ReceiptRepository,
-    @inject(ReceiptService) private receipts: ReceiptService
+    @inject(ReceiptService) private receipts: ReceiptService,
+    @inject(SignatureService) private signatures: SignatureService
   ) {}
 
   private columns(fields: TripFields) {
@@ -235,7 +237,7 @@ export class TripService {
         }
       })
     )
-    const signaturePath = trip.personId ? this.repository.travellerSignaturePath(trip.personId) : ''
+    const signaturePath = trip.personId ? this.signatures.ofPerson(trip.personId) : ''
     // A missing file leaves the line empty, to be signed by hand
     const signature = signaturePath
       ? await getDocumentFullPath(signaturePath)

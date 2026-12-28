@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { FormFooter } from './FormActions'
-import { ImageDropBox } from './ImageDropBox'
+import { ImageDropBox, PDF_IMAGE_EXTENSIONS } from './ImageDropBox'
 import { FormBody } from './FormFields'
 import { useAppForm } from './appForm'
 import { AddressFormFields } from './AddressFormFields'
@@ -23,9 +23,6 @@ interface PersonFormProps {
   // Create mode only: values a new person starts with (a mail's sender, say)
   prefill?: { firstName?: string; lastName?: string; email?: string }
 }
-
-// What a PDF can embed (the travel expense report)
-const SIGNATURE_EXTENSIONS = ['png', 'jpg', 'jpeg'] as const
 
 export function PersonForm({ person, onSubmit, onCancel, prefill }: PersonFormProps) {
   const [signaturePath, setSignaturePath] = useState(person?.signaturePath ?? '')
@@ -83,7 +80,7 @@ export function PersonForm({ person, onSubmit, onCancel, prefill }: PersonFormPr
         {/* The image is stored under the person's id, so the person has to exist already */}
         {person && (
           <div className="space-y-2">
-            <Label>{t('Unterschrift für Reisekostenabrechnungen (optional)')}</Label>
+            <Label>{t('Unterschrift (optional)')}</Label>
             <input
               ref={signatureInputRef}
               type="file"
@@ -100,7 +97,7 @@ export function PersonForm({ person, onSubmit, onCancel, prefill }: PersonFormPr
                 path={signaturePath}
                 empty={t('Keine Unterschrift')}
                 alt={t('Unterschrift')}
-                extensions={SIGNATURE_EXTENSIONS}
+                extensions={PDF_IMAGE_EXTENSIONS}
                 onFile={(path) => void setSignature(path)}
               />
               <div className="flex flex-col gap-2">
@@ -126,7 +123,7 @@ export function PersonForm({ person, onSubmit, onCancel, prefill }: PersonFormPr
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                'PNG oder JPG. Wird mit dem Tagesdatum in die Reisekostenabrechnungen dieser Person eingesetzt.'
+                'PNG oder JPG. Steht mit dem Tagesdatum auf den Reisekostenabrechnungen dieser Person und auf Verträgen der Firma, für die sie unterschreibt.'
               )}
             </p>
           </div>

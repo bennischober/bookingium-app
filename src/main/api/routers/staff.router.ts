@@ -4,7 +4,12 @@ import { z } from 'zod'
 import { BrowserWindow, dialog, app } from 'electron'
 import { StaffService } from '../../services/StaffService'
 import { adminOnly } from '../access'
-import { CreateEmployeeInput, SetStaffGrantInput, StaffGrantTarget } from '../schemas/staff.schema'
+import {
+  CreateEmployeeInput,
+  SetMaySignInput,
+  SetStaffGrantInput,
+  StaffGrantTarget
+} from '../schemas/staff.schema'
 
 const t = initTRPC.create()
 const service = container.resolve(StaffService)
@@ -57,6 +62,10 @@ export const staffRouter = t.router({
   remove: adminProcedure
     .input(z.number())
     .mutation(({ input }) => wrap(() => service.remove(input))),
+
+  setMaySign: adminProcedure
+    .input(SetMaySignInput)
+    .mutation(({ input }) => wrap(() => service.setMaySign(input))),
 
   refreshSnapshot: adminProcedure
     .input(z.number())

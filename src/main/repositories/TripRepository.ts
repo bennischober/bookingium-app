@@ -54,17 +54,6 @@ export class TripRepository {
     ].filter(Boolean)
   }
 
-  /** The stored image of a person's signature; '' without one */
-  travellerSignaturePath(personId: number): string {
-    return (
-      db
-        .select({ path: schema.person.signature_path })
-        .from(schema.person)
-        .where(eq(schema.person.id, personId))
-        .get()?.path ?? ''
-    )
-  }
-
   /** The receipts go back to the list on their own (trip_id set null); a report stays a receipt */
   delete(id: number): void {
     db.transaction((tx) => {

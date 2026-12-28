@@ -1,6 +1,8 @@
 import { injectable, inject } from 'tsyringe'
+import { deleteLogoFile } from '../utils/fileStorage'
 import { removeOwnerFolder } from '../utils/documentStorage'
 import { CompanyRepository } from '../repositories/CompanyRepository'
+import { PersonRepository } from '../repositories/PersonRepository'
 import { scheduleFollowUpCalendarUpdate } from './CalendarFeedService'
 import { CreateCompanyInput, UpdateCompanyInput } from '../api/schemas/company.schema'
 import { PaginationInput } from '../api/schemas/base.schema'
@@ -9,7 +11,9 @@ import { PaginationInput } from '../api/schemas/base.schema'
 export class CompanyService {
   constructor(
     @inject(CompanyRepository)
-    private companyRepository: CompanyRepository
+    private companyRepository: CompanyRepository,
+    @inject(PersonRepository)
+    private personRepository: PersonRepository
   ) {}
 
   async getAllCompanies() {
@@ -37,7 +41,16 @@ export class CompanyService {
   }
 
   async updateCompany(data: UpdateCompanyInput) {
+    const signature = async () =>
+      data.signatoryPersonId
+        ? (await this.personRepository.getById(data.signatoryPersonId))?.signature_path
+        : undefined
+    const oldSignature = await signature()
     const updated = await this.companyRepository.update(data)
+    // Only once the new state is stored: a failed save must not cost the old image
+    if (oldSignature && oldSignature !== (await signature())) {
+      await deleteLogoFile(oldSignature).catch((error) => console.error(error))
+    }
     scheduleFollowUpCalendarUpdate()
     return updated
   }

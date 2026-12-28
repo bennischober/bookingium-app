@@ -96,6 +96,8 @@ export function MembersPanel({
       utils.relation.getBandMembers.invalidate({ bandId: entityId })
     } else if (entityType === 'company' && entityId) {
       utils.relation.getCompanyMembers.invalidate({ companyId: entityId })
+      // Removing the signatory takes them off the company too
+      utils.company.invalidate()
     } else if (entityType === 'venue' && entityId) {
       utils.relation.getVenueMembers.invalidate({ venueId: entityId })
     }

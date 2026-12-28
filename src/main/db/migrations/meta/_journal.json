@@ -610,6 +610,13 @@
       "when": 1798465183724,
       "tag": "0086_person_signature",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "6",
+      "when": 1798473779737,
+      "tag": "0087_company_signatory",
+      "breakpoints": true
     }
   ]
 }

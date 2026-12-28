@@ -79,6 +79,8 @@ export const CompanyDto = z
     registerCourt: z.string(),
     logoPath: z.string(),
     signaturePath: z.string(),
+    /** Who signs contracts; their stored signature then replaces signaturePath */
+    signatoryPersonId: z.number().nullable(),
     kskNumber: z.string(),
     legalForm: LegalForm,
     vatRegime: VatRegime,
@@ -150,6 +152,9 @@ export const UpdateCompanyInput = z.object({
   registerCourt: z.string().optional(),
   logoPath: z.string().optional(),
   signaturePath: z.string().optional(),
+  signatoryPersonId: z.number().nullable().optional(),
+  /** A new signature image for the signatory, stored with the person; main company only */
+  signatorySignaturePath: z.string().optional(),
   kskNumber: z.string().optional(),
   legalForm: LegalForm.optional(),
   vatRegime: VatRegime.optional(),
