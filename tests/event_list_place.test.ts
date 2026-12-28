@@ -52,4 +52,20 @@ describe('event list place', () => {
       'Leipzig'
     ])
   })
+
+  it('leaves out past events when a first day is given; that day itself stays', async () => {
+    const band = db.select().from(schema.band).get()!
+    for (const date of ['2026-05-09', '2026-05-10', '2026-05-11'])
+      db.insert(schema.deal_memo)
+        .values({ name: `Termin ${date}`, band_id: band.id, date })
+        .run()
+    const page = await container.resolve(DealMemoService).getAllDealMemosPaginated({
+      page: 1,
+      pageSize: 50,
+      search: 'Termin',
+      from: '2026-05-10'
+    })
+    expect(page.items.map((event) => event.date)).toEqual(['2026-05-10', '2026-05-11'])
+    expect(page.total).toBe(2)
+  })
 })

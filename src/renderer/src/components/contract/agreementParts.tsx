@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ContractParty } from '../../../../main/api/schemas/contract.schema'
+import type { DocumentLang } from '../print/DocumentLanguageSelect'
+import { signingDate } from './contractLanguage'
 
 // Building blocks of the publishing and label agreements: numbered sections whose paragraphs
 // are numbered "3.1", "3.2" …, as in the templates
@@ -55,24 +57,40 @@ export function PartyLines({ party, fallback }: { party: ContractParty | null; f
   )
 }
 
-/** Two signature blocks side by side: place and date are left to the signing parties */
+type SignatureSide = {
+  role: string
+  name: string
+  city: string
+  /** The stored signature: the side is signed today; without it place and date stay open */
+  signatureUrl?: string
+}
+
+/** Two signature blocks side by side */
 export function SignatureBlocks({
   left,
   right,
-  placeDate
+  placeDate,
+  lang
 }: {
-  left: { role: string; name: string; city: string }
-  right: { role: string; name: string; city: string }
+  left: SignatureSide
+  right: SignatureSide
   /** "Ort, Datum" / "Place, Date" */
   placeDate: string
+  lang: DocumentLang
 }) {
   return (
     <div className="mt-12 flex break-before-avoid break-inside-avoid text-[10pt]">
       {[left, right].map((side) => (
         <div key={side.role} className="w-1/2 pr-8">
-          <div>{side.city ? `${side.city}, ____________` : '____________, ____________'}</div>
+          <div>
+            {side.city || '____________'}, {side.signatureUrl ? signingDate(lang) : '____________'}
+          </div>
           <div className="text-[8pt] text-neutral-600">{placeDate}</div>
-          <div className="mt-2 h-[15mm]" />
+          <div className="mt-2 flex h-[15mm] items-end">
+            {side.signatureUrl && (
+              <img src={side.signatureUrl} alt="" className="max-h-full object-contain" />
+            )}
+          </div>
           <div className="mt-2 w-4/5 border-t-2 border-black pt-1">
             {side.role}
             {side.name && <div>{side.name}</div>}

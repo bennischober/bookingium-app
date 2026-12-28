@@ -35,6 +35,8 @@ export interface TripReportInput {
   exchangeRates: Record<string, number>
   advanceCents: number
   notes: string
+  /** The traveller's signature (PNG or JPEG) and the day it is given; null: signed by hand */
+  signature?: { image: Uint8Array; date: string } | null
 }
 
 const A4 = { width: 595.28, height: 841.89 }
@@ -253,9 +255,22 @@ export async function buildTripReport(input: TripReportInput): Promise<Uint8Arra
     }
   }
 
-  // Signatures: the traveller's, and whoever checks and approves the payout
-  y -= 40
+  // Signatures: the traveller's, and whoever checks and approves the payout. Only the traveller's
+  // is filled in: the approval stays a decision of its own.
+  const signed = input.signature
+    ? await (
+        input.signature.image[0] === 0x89
+          ? doc.embedPng(input.signature.image)
+          : doc.embedJpg(input.signature.image)
+      ).catch(() => null)
+    : null
+  y -= signed ? 66 : 40
   newPageIfNeeded(60)
+  if (input.signature && signed) {
+    const size = signed.scaleToFit(150, 42)
+    page.drawText(germanDate(input.signature.date), { x: MARGIN, y: y + 16, size: 10, font })
+    page.drawImage(signed, { x: MARGIN + 65, y: y + 13, ...size })
+  }
   const signature = (label: string, x: number) => {
     page.drawLine({
       start: { x, y: y + 12 },

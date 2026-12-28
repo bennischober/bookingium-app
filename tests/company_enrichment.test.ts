@@ -174,6 +174,42 @@ describe('completing a company from an invoice', () => {
     PDF_TIMEOUT
   )
 
+  it(
+    'does not take a forwarding colleague for the sender',
+    async () => {
+      const service = container.resolve(CompanyEnrichmentService)
+      const contactId = (email: string) =>
+        db.insert(schema.contact).values({ email, phone: '' }).returning().get().id
+      db.update(schema.company)
+        .set({ contact_id: contactId('info@eigene-agentur.example.test') })
+        .where(eq(schema.company.is_default_for_invoicing, true))
+        .run()
+      // a foreign company whose contact person has an address of ours
+      const company = db
+        .insert(schema.company)
+        .values({ name: 'Fremde Band GbR' })
+        .returning()
+        .get()
+      const person = db
+        .insert(schema.person)
+        .values({
+          first_name: 'Erika',
+          last_name: 'Beispiel',
+          contact_id: contactId('erika@eigene-agentur.example.test')
+        })
+        .returning()
+        .get()
+      db.insert(schema.company_member)
+        .values({ company_id: company.id, person_id: person.id })
+        .run()
+
+      const invoice = await invoicePdf(['Versandhandel Muster KG', 'USt-IdNr. DE135792468'])
+      const forwarded = await service.checkBytes(invoice, 'kollege@eigene-agentur.example.test')
+      expect(forwarded).toBeNull()
+    },
+    PDF_TIMEOUT
+  )
+
   it('takes an e-invoice with its people, matched by name', async () => {
     const service = container.resolve(CompanyEnrichmentService)
     const company = db

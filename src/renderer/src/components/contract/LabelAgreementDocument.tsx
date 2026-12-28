@@ -97,11 +97,13 @@ function royaltyLines(
 export function LabelAgreementDocument({
   data,
   lang,
-  letterheadUrl
+  letterheadUrl,
+  companySignatureUrl
 }: {
   data: Data
   lang: DocumentLang
   letterheadUrl?: string
+  companySignatureUrl?: string
 }) {
   const { agreement, band, artist, company } = data
   const terms = agreement.terms
@@ -283,11 +285,13 @@ export function LabelAgreementDocument({
       </p>
 
       <SignatureBlocks
+        lang={lang}
         placeDate={tx('Ort, Datum', 'City, Date') as string}
         left={{
           role: tx('Lizenznehmer', 'Licensee') as string,
           name: company?.name ?? '',
-          city: company?.city ?? ''
+          city: company?.city ?? '',
+          signatureUrl: companySignatureUrl
         }}
         right={{
           role: tx('Owner', 'Owner') as string,

@@ -31,6 +31,7 @@ export default function BandAgreementPrintPage() {
   })
   const data = printQuery.data
   const letterhead = useStoredImageUrl(data?.companyLogoPath || undefined)
+  const signature = useStoredImageUrl(data?.company?.signaturePath || undefined)
   // A label head of agreement starts in English (its reviewed template); a publishing contract
   // from the band company's country
   const [pickedLang, setLang] = useState<DocumentLang | null>(null)
@@ -83,12 +84,14 @@ export default function BandAgreementPrintPage() {
           data={{ ...data, agreement: data.agreement }}
           lang={lang}
           letterheadUrl={letterhead ?? undefined}
+          companySignatureUrl={signature ?? undefined}
         />
       ) : (
         <LabelAgreementDocument
           data={{ ...data, agreement: data.agreement }}
           lang={lang}
           letterheadUrl={letterhead ?? undefined}
+          companySignatureUrl={signature ?? undefined}
         />
       )}
     </div>

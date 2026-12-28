@@ -1,3 +1,4 @@
+import { readFile } from 'fs/promises'
 import { inject, injectable } from 'tsyringe'
 import { TripRepository } from '../repositories/TripRepository'
 import { ReceiptRepository } from '../repositories/ReceiptRepository'
@@ -13,7 +14,8 @@ import { buildTripReport } from '../travel/tripReport'
 import { receiptsTotalCents, unconvertedCurrencies } from '../travel/currency'
 import { receiptFileName } from '../receipts/receiptFiles'
 import { storeReceiptFile } from '../utils/receiptStorage'
-import { deleteDocumentFile } from '../utils/fileStorage'
+import { deleteDocumentFile, getDocumentFullPath } from '../utils/fileStorage'
+import { localIsoDate } from '../utils/localDate'
 import type { ReceiptCategory } from '../api/schemas/receipt.schema'
 import type { TripDto, TripFields, TripVehicle, UpdateTripInput } from '../api/schemas/trip.schema'
 
@@ -233,6 +235,13 @@ export class TripService {
         }
       })
     )
+    const signaturePath = trip.personId ? this.repository.travellerSignaturePath(trip.personId) : ''
+    // A missing file leaves the line empty, to be signed by hand
+    const signature = signaturePath
+      ? await getDocumentFullPath(signaturePath)
+          .then((path) => readFile(path))
+          .catch(() => null)
+      : null
     const pdf = await buildTripReport({
       companyName: trip.companyName,
       travellerName: trip.travellerName,
@@ -249,7 +258,8 @@ export class TripService {
       receipts,
       exchangeRates: trip.exchangeRates,
       advanceCents: trip.advanceCents,
-      notes: trip.notes
+      notes: trip.notes,
+      signature: signature && { image: signature, date: localIsoDate() }
     })
     const endDate = trip.endAt.slice(0, 10)
     const fileName = receiptFileName(

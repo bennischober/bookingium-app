@@ -603,6 +603,13 @@
       "when": 1797931035307,
       "tag": "0085_receipt_ksk",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "6",
+      "when": 1798465183724,
+      "tag": "0086_person_signature",
+      "breakpoints": true
     }
   ]
 }

@@ -169,6 +169,8 @@ export const pagesEn: Record<string, string> = {
   'Events filtern…': 'Filter events…',
   '+ Neues Event': '+ New event',
   'Alle Touren': 'All tours',
+  'Alle Termine': 'All dates',
+  'Nur zukünftige': 'Upcoming only',
   'Alle Status': 'All statuses',
   Zahlungsstand: 'Payment state',
   Überfällig: 'Overdue',

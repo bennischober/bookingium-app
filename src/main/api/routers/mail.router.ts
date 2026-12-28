@@ -101,7 +101,7 @@ async function attachmentBytes(input: z.infer<typeof AttachmentInput>): Promise<
 async function attachmentName(input: z.infer<typeof AttachmentInput>): Promise<string> {
   try {
     const detail = (await mailClient.call('getMessage', [input.messageId, input.accountId])) as {
-      attachments: { partId: string; filename: string | null }[]
+      attachments: { partId: string; filename: string | null; contentType: string }[]
     }
     return storedAttachmentName(detail.attachments, input.partId)
   } catch (error) {

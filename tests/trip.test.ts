@@ -3,7 +3,7 @@
 import 'reflect-metadata'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { container } from 'tsyringe'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { PDFDocument } from 'pdf-lib'
@@ -17,6 +17,7 @@ import type { TripFields } from '../src/main/api/schemas/trip.schema'
 import { pdfText } from '../src/main/einvoice/pdfText'
 import { db } from '../src/main/db'
 import { schema } from '../src/main/db/schema'
+import { localIsoDate } from '../src/main/utils/localDate'
 import { setupTestDb } from './helpers/setup'
 
 setupTestDb()
@@ -110,6 +111,30 @@ describe('trips', () => {
     })
     expect(updated.meals).toEqual({})
   })
+
+  it('signs the report with the traveller’s stored signature and the date', async () => {
+    const png =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    mkdirSync(join(storage, 'logos'), { recursive: true })
+    writeFileSync(join(storage, 'logos', 'signature.png'), Buffer.from(png, 'base64'))
+    const person = (signature_path: string) =>
+      db
+        .insert(schema.person)
+        .values({ first_name: 'Erika', last_name: 'Beispiel', signature_path })
+        .returning()
+        .get().id
+    const reportText = async (personId: number) => {
+      const trip = trips.create(tripFields({ personId }))
+      const report = receipts.getById(await trips.buildReport(trip.id))!.receipt
+      return pdfText(readFileSync(join(storage, report.file_path)))
+    }
+    const [year, month, day] = localIsoDate().split('-')
+    const today = `${day}.${month}.${year}`
+    expect(await reportText(person(join('logos', 'signature.png')))).toContain(today)
+    // no image, or one that is gone: the line stays open
+    expect(await reportText(person(''))).not.toContain(today)
+    expect(await reportText(person(join('logos', 'gone.png')))).not.toContain(today)
+  }, 60_000)
 
   it('builds the report with the receipts behind it and keeps one report per trip', async () => {
     const trip = trips.create(tripFields({ kilometres: 0 }))

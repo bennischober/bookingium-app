@@ -124,6 +124,9 @@ describe('attachment paths and stored names (I11)', () => {
     ]
     expect(storedAttachmentName(attachments, '2')).toBe('vertrag.pdf')
     expect(storedAttachmentName(attachments, '3')).toBe('Anhang')
+    // an unnamed image of the mail's text gets the extension of its type
+    const image = [{ partId: '1', filename: '', contentType: 'image/png' }]
+    expect(storedAttachmentName(image, '1')).toBe('Bild.png')
     expect(() => storedAttachmentName(attachments, '9')).toThrow('Anhang nicht gefunden')
   })
 

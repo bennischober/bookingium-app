@@ -19,6 +19,7 @@ export class PersonMapper {
       lastName: entity.last_name,
       birthday: entity.birthday,
       notes: entity.notes,
+      signaturePath: entity.signature_path,
       address: AddressMapper.toDto(entity.address),
       contact: ContactMapper.toDto(entity.contact),
       createdAt: entity.created_at,

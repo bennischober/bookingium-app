@@ -1,0 +1,1 @@
+ALTER TABLE `person` ADD `signature_path` text DEFAULT '' NOT NULL;

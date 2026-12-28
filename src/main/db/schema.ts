@@ -153,6 +153,8 @@ export const person = sqliteTable(
     // Kundennummer, given on the first issued invoice to this customer (or entered, e.g. from
     // DATEV); one number space across companies, bands and persons
     customer_number: integer('customer_number'),
+    // Image of the signature, printed on the person's travel expense reports
+    signature_path: text('signature_path').default('').notNull(),
     created_at: text('created_at')
       .default(sql`(datetime('now'))`)
       .notNull(),

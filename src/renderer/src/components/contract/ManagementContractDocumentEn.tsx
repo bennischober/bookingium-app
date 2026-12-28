@@ -1,5 +1,6 @@
 import type { ManagementContractPrintData } from '../../../../main/api/schemas/management_contract.schema'
 import { PagedDocument } from '../print/PagedDocument'
+import { signingDate } from './contractLanguage'
 import { PartyBlock, Section } from './managementContractParts'
 import { englishNumberWithWord, englishQuantity } from '@/lib/englishNumbers'
 
@@ -505,10 +506,13 @@ export function ManagementContractDocumentEn({
         </Section>
       )}
 
-      {/* Signatures: each side's place with a blank date, never split */}
+      {/* Signatures: each side's place; dated today with a stored signature, else blank. Never split */}
       <div className="mt-12 flex break-before-avoid break-inside-avoid text-[10pt]">
         <div className="w-1/2 pr-8">
-          <div>{management?.city || '____________'}, on ____________</div>
+          <div>
+            {management?.city || '____________'}, on{' '}
+            {managementSignatureUrl ? signingDate('en') : '____________'}
+          </div>
           <div className="mt-2 flex h-[15mm] items-end">
             {managementSignatureUrl && (
               <img src={managementSignatureUrl} alt="" className="max-h-full object-contain" />

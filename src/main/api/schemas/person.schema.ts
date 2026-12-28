@@ -13,6 +13,7 @@ export const PersonDto = z
     lastName: z.string(),
     birthday: z.string().nullable(),
     notes: z.string().nullable(),
+    signaturePath: z.string(),
     address: AddressDto.nullable(),
     contact: ContactDto.nullable()
   })
@@ -46,6 +47,8 @@ export const CreatePersonInput = z.object({
  */
 export const UpdatePersonInput = z.object({
   id: z.number(),
+  /** Left out: the stored one stays; '' removes it */
+  signaturePath: z.string().optional(),
   firstName: z.string().min(1, 'Vorname ist erforderlich'),
   lastName: z.string().default(''),
   birthday: z.string().nullable().default(null),

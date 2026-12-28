@@ -12,6 +12,7 @@ import {
   type PublishingTerms
 } from '../src/main/api/schemas/band_agreement.schema'
 import { PublishingAgreementDocument } from '../src/renderer/src/components/contract/PublishingAgreementDocument'
+import { signingDate } from '../src/renderer/src/components/contract/contractLanguage'
 import { LabelAgreementDocument } from '../src/renderer/src/components/contract/LabelAgreementDocument'
 
 const party = (name: string, city: string): ContractParty => ({
@@ -89,6 +90,29 @@ function label(terms: Partial<LabelTerms>, lang: 'de' | 'en') {
 
 /** Names, places and companies of the templates the user provided */
 const SOURCES = ['VUT', 'Hamburg Hamburg', 'Reaper', 'Abtsgmünd', 'Rough Trade', 'Edel', 'Soulfood']
+
+describe('signature of our company', () => {
+  const markup = (companySignatureUrl?: string) =>
+    renderToStaticMarkup(
+      createElement(PublishingAgreementDocument, {
+        data: data({
+          ...base,
+          kind: 'publishing',
+          terms: parseAgreementTerms('publishing', {})
+        }) as never,
+        lang: 'de',
+        companySignatureUrl
+      })
+    )
+
+  it('prints with today’s date once stored; the other side stays open', () => {
+    const signed = markup('data:image/png;base64,AAAA')
+    expect(signed).toContain('src="data:image/png;base64,AAAA"')
+    expect(text(signed)).toContain(`Hamburg, ${signingDate('de')}`)
+    expect(text(signed)).toContain('Berlin, ____________')
+    expect(text(markup())).toContain('Hamburg, ____________')
+  })
+})
 
 describe('publishing contract', () => {
   it('prints the German model with the record’s terms', () => {
