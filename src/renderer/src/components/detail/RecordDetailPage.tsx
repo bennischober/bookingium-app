@@ -162,11 +162,13 @@ export function RecordDetail<TTab extends string>({
     record.type === 'person' ||
     record.type === 'venue' ||
     record.type === 'band'
-  // #289: a release keeps documents, but has no follow-ups, mails or linked documents
+  // #289: a release keeps documents and follow-ups, but has no mails or linked documents
   const recordType = record.type
-  const followUpRecord = isLinkableRecordType(recordType)
+  const linkedRecord = isLinkableRecordType(recordType)
     ? { type: recordType, id: record.id, name: record.name }
     : null
+  const followUpRecord =
+    recordType === 'release' ? { type: recordType, id: record.id, name: record.name } : linkedRecord
   useRecentRecordVisit({ kind: record.type as RecentRecordKind, label: record.name })
 
   // Documents and mails are one tab: both are what was exchanged about the record
@@ -174,18 +176,18 @@ export function RecordDetail<TTab extends string>({
     ...tabs.filter((tab) => !(tab.hideWhenEmpty && tab.count === 0 && tab.id !== activeTab)),
     {
       id: 'documents',
-      label: hasMailAccount && followUpRecord ? t('Dokumente & E-Mails') : t('Dokumente'),
+      label: hasMailAccount && linkedRecord ? t('Dokumente & E-Mails') : t('Dokumente'),
       count: documents.count,
       className: 'space-y-8',
       content: (
         <>
           <DocumentsPanel ownerType={record.type} ownerId={record.id} title={documents.title} />
-          {followUpRecord && <RelatedDocumentsSection kind={followUpRecord.type} id={record.id} />}
+          {linkedRecord && <RelatedDocumentsSection kind={linkedRecord.type} id={record.id} />}
           {documents.extra}
-          {hasMailAccount && followUpRecord && (
+          {hasMailAccount && linkedRecord && (
             <section className="space-y-3">
               <h2 className="text-base font-semibold">E-Mails</h2>
-              <MailHistoryPanel entityType={followUpRecord.type} entityId={record.id} />
+              <MailHistoryPanel entityType={linkedRecord.type} entityId={record.id} />
             </section>
           )}
         </>
@@ -250,8 +252,8 @@ export function RecordDetail<TTab extends string>({
       </div>
 
       {followUpRecord && <RecordFollowUps record={followUpRecord} />}
-      {/* the tip explains follow-ups and merging, which a release does not have */}
-      {followUpRecord && <Tip id="recordActions" className="mb-4" />}
+      {/* the tip explains merging too, which a release does not have */}
+      {linkedRecord && <Tip id="recordActions" className="mb-4" />}
 
       <Tabs
         value={activeTab}

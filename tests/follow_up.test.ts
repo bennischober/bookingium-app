@@ -240,3 +240,21 @@ describe('FollowUpService', () => {
     expect(CreateFollowUpInput.safeParse({ dueDate: '2026-10-22', note: '  ' }).success).toBe(false)
   })
 })
+
+describe('a follow-up on a release', () => {
+  it('names the release and goes with it', () => {
+    const { id } = db.insert(schema.release).values({ title: 'Album' }).returning().get()
+    const record = { type: 'release' as const, id }
+    service().create({ dueDate: '2026-10-21', note: 'Master abgeben', record })
+    expect(service().listOpenByRecord('release', id)[0].record).toEqual({
+      ...record,
+      name: 'Album'
+    })
+    db.delete(schema.release).where(eq(schema.release.id, id)).run()
+    expect(
+      service()
+        .listOpen()
+        .map((followUp) => followUp.note)
+    ).not.toContain('Master abgeben')
+  })
+})

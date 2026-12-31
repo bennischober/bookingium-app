@@ -35,6 +35,7 @@ import { mailEn } from './en/mailEn'
 import { mapEn } from './en/mapEn'
 import { membersSheetEn } from './en/membersSheetEn'
 import { openItemsEn } from './en/openItemsEn'
+import { timelineEn } from './en/timelineEn'
 import { pagesEn } from './en/pagesEn'
 import { personEn } from './en/personEn'
 import { printEn } from './en/printEn'
@@ -166,6 +167,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...mapEn,
   ...membersSheetEn,
   ...openItemsEn,
+  ...timelineEn,
   ...pagesEn,
   ...personEn,
   ...printEn,

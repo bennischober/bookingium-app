@@ -14,7 +14,8 @@ const RECORD_COLUMNS = {
   venue: schema.follow_up.venue_id,
   company: schema.follow_up.company_id,
   person: schema.follow_up.person_id,
-  invoice: schema.follow_up.invoice_id
+  invoice: schema.follow_up.invoice_id,
+  release: schema.follow_up.release_id
 } as const satisfies Record<FollowUpRecordType, unknown>
 
 const RECORD_KEYS = {
@@ -23,7 +24,8 @@ const RECORD_KEYS = {
   venue: 'venue_id',
   company: 'company_id',
   person: 'person_id',
-  invoice: 'invoice_id'
+  invoice: 'invoice_id',
+  release: 'release_id'
 } as const satisfies Record<FollowUpRecordType, keyof typeof schema.follow_up.$inferInsert>
 
 const DUE_FIRST = [asc(schema.follow_up.due_date), asc(schema.follow_up.id)]
@@ -45,7 +47,8 @@ export class FollowUpRepository {
         personFirstName: schema.person.first_name,
         personLastName: schema.person.last_name,
         invoiceNumber: schema.invoice.invoice_number,
-        invoiceRecipient: schema.invoice_party_snapshot.legal_name
+        invoiceRecipient: schema.invoice_party_snapshot.legal_name,
+        releaseTitle: schema.release.title
       })
       .from(schema.follow_up)
       .leftJoin(schema.deal_memo, eq(schema.follow_up.event_id, schema.deal_memo.id))
@@ -58,6 +61,7 @@ export class FollowUpRepository {
         schema.invoice_party_snapshot,
         eq(schema.invoice.recipient_snapshot_id, schema.invoice_party_snapshot.id)
       )
+      .leftJoin(schema.release, eq(schema.follow_up.release_id, schema.release.id))
       .where(where)
       .orderBy(...order)
       .$dynamic()

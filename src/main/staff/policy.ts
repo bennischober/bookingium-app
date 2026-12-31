@@ -82,13 +82,14 @@ const bandWork: Rule = {
   kind: 'custom',
   visible: (row, l) => l.own(row.id) || l.bandShared(row.band_id)
 }
-/** follow-ups and appointments: own, or at a visible event, a shared band or a visible invoice */
+/** follow-ups and appointments: own, or at a visible event, release or invoice, or a shared band */
 const attached: Rule = {
   kind: 'custom',
   visible: (row, l) =>
     l.own(row.id) ||
     (row.event_id != null && l.has('deal_memo', row.event_id)) ||
     (row.invoice_id != null && l.has('invoice', row.invoice_id)) ||
+    (row.release_id != null && l.has('release', row.release_id)) ||
     (row.band_id != null && l.bandShared(row.band_id))
 }
 

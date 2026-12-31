@@ -5,7 +5,9 @@ import { app, BrowserWindow, dialog, shell } from 'electron'
 import { join } from 'path'
 import { CalendarFeedService } from '../../services/CalendarFeedService'
 import { SettingsService } from '../../services/SettingsService'
+import { CalendarPlanService } from '../../services/CalendarPlanService'
 import { CalendarSubscriptionService } from '../../services/CalendarSubscriptionService'
+import { CalendarPlanInput } from '../schemas/calendar_plan.schema'
 import {
   CreateCalendarSubscriptionInput,
   SubscribedEntriesInput,
@@ -15,6 +17,7 @@ import {
 const t = initTRPC.create()
 const feed = container.resolve(CalendarFeedService)
 const settings = container.resolve(SettingsService)
+const plan = container.resolve(CalendarPlanService)
 const subscriptions = container.resolve(CalendarSubscriptionService)
 
 const badRequest = (error: unknown, fallback: string) =>
@@ -131,6 +134,11 @@ export const calendarRouter = t.router({
   refreshSubscriptions: t.procedure
     .input(z.number().int().optional())
     .mutation(({ input }) => subscriptions.refresh(input)),
+
+  /** Deadlines of shows, and the dates of releases and marketing measures */
+  planBetween: t.procedure
+    .input(CalendarPlanInput)
+    .query(({ input }) => plan.between(input.from, input.to)),
 
   subscribedBetween: t.procedure
     .input(SubscribedEntriesInput)

@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  compareAsc,
+  addMonths,
+  addWeeks,
+  differenceInCalendarWeeks,
   endOfMonth,
   endOfWeek,
   format,
-  isSameDay,
+  getISOWeek,
   isSameMonth,
-  isWithinInterval,
   parseISO,
   startOfMonth,
   startOfWeek
 } from 'date-fns'
 import { de, enGB } from 'date-fns/locale'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { Calendar } from '@/components/ui/calendar'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CreateEventWizard } from '@/components/forms/CreateEventWizard'
@@ -27,10 +28,14 @@ import { appointmentsByDay } from '@/components/appointments/appointmentDays'
 import { AgencyBookingList } from '@/components/agency/AgencyBookingList'
 import { SubscribedEntryList } from '@/components/calendar/SubscribedEntryList'
 import { subscribedByDay } from '@/components/calendar/subscribedDays'
+import { CalendarGrid, GridLegend, type GridEntry } from '@/components/calendar/CalendarGrid'
+import { PlanEntryList } from '@/components/calendar/PlanEntryList'
+import { openPlanEntry } from '@/components/calendar/openPlanEntry'
 import { CalendarFilterBar } from '@/components/calendar/CalendarFilterBar'
 import {
   filterAgencyBookings,
   filterEvents,
+  filterPlan,
   filterSubscribed,
   parseCalendarFilter,
   showsSource,
@@ -45,6 +50,7 @@ import { getLanguage, t } from '../../../main/i18n/translate'
 // #254: day and month names and the date pattern in the UI language
 const DATE_LOCALE = getLanguage() === 'en' ? enGB : de
 const DATE_PATTERN = t('dd.MM.yyyy')
+const MONDAY = { weekStartsOn: 1 } as const
 
 // The chosen calendars, artists and tours stay until changed, also after a restart
 const FILTER_KEY = 'calendar.filter'
@@ -61,7 +67,7 @@ export default function CalendarPage() {
   const navigate = useNavigate()
   const [selectedDate, setSelectedDate] = useState<Date>(new Date())
   const [calendarMonth, setCalendarMonth] = useState<Date>(startOfMonth(new Date()))
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('month')
+  const [viewMode, setViewMode] = useState<'week' | 'month' | 'list'>('month')
   const [wizardOpen, setWizardOpen] = useState(false)
   const [followUpOpen, setFollowUpOpen] = useState(false)
   const [appointmentOpen, setAppointmentOpen] = useState(false)
@@ -86,51 +92,38 @@ export default function CalendarPage() {
     if (date && !Number.isNaN(date.getTime())) {
       setSelectedDate(date)
       setCalendarMonth(startOfMonth(date))
-      setViewMode('day')
     }
   }
   useEffect(() => {
     if (requestedDay) void navigate({ to: '/calendar', search: {}, replace: true })
   }, [requestedDay, navigate])
 
-  const activeMonthDate = useMemo(() => startOfMonth(calendarMonth), [calendarMonth])
-
-  // The days of the chosen range, as yyyy-MM-dd
-  const range = useMemo(() => {
-    if (viewMode === 'day') {
-      const day = format(selectedDate, 'yyyy-MM-dd')
-      return { start: day, end: day }
-    }
-    if (viewMode === 'week') {
-      return {
-        start: format(startOfWeek(selectedDate, { weekStartsOn: 1 }), 'yyyy-MM-dd'),
-        end: format(endOfWeek(selectedDate, { weekStartsOn: 1 }), 'yyyy-MM-dd')
-      }
-    }
+  // The weeks of the month, with the days of its neighbours that fill the first and last one
+  const grid = useMemo(() => {
+    const first = startOfWeek(calendarMonth, MONDAY)
+    const last = endOfWeek(endOfMonth(calendarMonth), MONDAY)
     return {
-      start: format(startOfMonth(activeMonthDate), 'yyyy-MM-dd'),
-      end: format(endOfMonth(activeMonthDate), 'yyyy-MM-dd')
+      first,
+      weeks: differenceInCalendarWeeks(last, first, MONDAY) + 1,
+      range: { from: format(first, 'yyyy-MM-dd'), to: format(last, 'yyyy-MM-dd') }
     }
-  }, [viewMode, selectedDate, activeMonthDate])
+  }, [calendarMonth])
+  const range = grid.range
 
-  // #71: own appointments on the days the month grid shows and the agenda lists
-  const appointmentRange = useMemo(() => {
-    const gridStart = format(
-      startOfWeek(startOfMonth(calendarMonth), { weekStartsOn: 1 }),
-      'yyyy-MM-dd'
-    )
-    const gridEnd = format(endOfWeek(endOfMonth(calendarMonth), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-    return {
-      from: range.start < gridStart ? range.start : gridStart,
-      to: range.end > gridEnd ? range.end : gridEnd
-    }
-  }, [calendarMonth, range])
+  const selectDay = (date: Date) => {
+    setSelectedDate(date)
+    if (!isSameMonth(date, calendarMonth)) setCalendarMonth(startOfMonth(date))
+  }
+  /** A month (or a week) back or on; the selected day comes along, so its panel fits the view */
+  const page = (step: 1 | -1) => {
+    if (viewMode === 'week') return selectDay(addWeeks(selectedDate, step))
+    const month = addMonths(calendarMonth, step)
+    const today = new Date()
+    selectDay(isSameMonth(month, today) ? today : month)
+  }
 
   // Every event on the days shown (the paged list would stop at 100)
-  const events = trpcReact.dealMemo.listBetween.useQuery(
-    { from: appointmentRange.from, to: appointmentRange.to },
-    { keepPreviousData: true }
-  )
+  const events = trpcReact.dealMemo.listBetween.useQuery(range, { keepPreviousData: true })
 
   // #52: open follow-ups (Wiedervorlagen) on their due day, next to the events
   const followUps = trpcReact.followUp.listOpen.useQuery()
@@ -143,54 +136,41 @@ export default function CalendarPage() {
     return byDay
   }, [followUps.data, filter])
 
-  const eventsWithParsedDate = useMemo(() => {
-    return filterEvents(events.data ?? [], filter)
-      .map((event) => ({
-        ...event,
-        parsedDate: parseISO(event.date)
-      }))
-      .filter((event) => !Number.isNaN(event.parsedDate.getTime()))
-      .sort((a, b) => a.parsedDate.getTime() - b.parsedDate.getTime())
-  }, [events.data, filter])
-
-  const selectedDayEvents = useMemo(
-    () => eventsWithParsedDate.filter((event) => isSameDay(event.parsedDate, selectedDate)),
-    [eventsWithParsedDate, selectedDate]
-  )
-
-  const filteredEvents = useMemo(() => {
-    if (viewMode === 'day') return selectedDayEvents
-
-    if (viewMode === 'week') {
-      const start = startOfWeek(selectedDate, { weekStartsOn: 1 })
-      const end = endOfWeek(selectedDate, { weekStartsOn: 1 })
-      return eventsWithParsedDate.filter((event) =>
-        isWithinInterval(event.parsedDate, { start, end })
-      )
+  const eventData = events.data
+  const eventsOnDay = useMemo(() => {
+    const byDay = new Map<string, NonNullable<typeof eventData>>()
+    for (const event of filterEvents(eventData ?? [], filter)) {
+      byDay.set(event.date, [...(byDay.get(event.date) ?? []), event])
     }
+    return byDay
+  }, [eventData, filter])
 
-    const start = startOfMonth(activeMonthDate)
-    const end = endOfMonth(activeMonthDate)
-    return eventsWithParsedDate.filter((event) =>
-      isWithinInterval(event.parsedDate, { start, end })
-    )
-  }, [eventsWithParsedDate, selectedDayEvents, selectedDate, viewMode, activeMonthDate])
+  // What is due for a show, and the dates of releases and marketing measures
+  const plan = trpcReact.calendar.planBetween.useQuery(range, { keepPreviousData: true })
+  const planData = plan.data
+  const planOnDay = useMemo(() => {
+    const byDay = new Map<string, NonNullable<typeof planData>>()
+    for (const entry of filterPlan(planData ?? [], filter)) {
+      byDay.set(entry.date, [...(byDay.get(entry.date) ?? []), entry])
+    }
+    return byDay
+  }, [planData, filter])
 
-  const appointments = trpcReact.appointment.listBetween.useQuery(appointmentRange, {
+  const appointments = trpcReact.appointment.listBetween.useQuery(range, {
     keepPreviousData: true
   })
   const appointmentsOnDay = useMemo(
     () =>
       appointmentsByDay(
         showsSource(filter, 'appointments') ? (appointments.data ?? []) : [],
-        appointmentRange.from,
-        appointmentRange.to
+        range.from,
+        range.to
       ),
-    [appointments.data, appointmentRange, filter]
+    [appointments.data, range, filter]
   )
 
   // #103: shows other agencies booked, on the same days - read-only, cancelled ones struck through
-  const agencyBookings = trpcReact.externalBooking.listBetween.useQuery(appointmentRange, {
+  const agencyBookings = trpcReact.externalBooking.listBetween.useQuery(range, {
     keepPreviousData: true
   })
   const agencyData = agencyBookings.data
@@ -204,64 +184,124 @@ export default function CalendarPage() {
 
   // #53: entries of subscribed calendars (read-only); refreshed in the background every half
   // hour, so the page asks again now and then
-  const subscribed = trpcReact.calendar.subscribedBetween.useQuery(appointmentRange, {
+  const subscribed = trpcReact.calendar.subscribedBetween.useQuery(range, {
     keepPreviousData: true,
     refetchInterval: 2 * 60_000
   })
   const subscribedOnDay = useMemo(
-    () =>
-      subscribedByDay(
-        filterSubscribed(subscribed.data ?? [], filter),
-        appointmentRange.from,
-        appointmentRange.to
-      ),
-    [subscribed.data, appointmentRange, filter]
+    () => subscribedByDay(filterSubscribed(subscribed.data ?? [], filter), range.from, range.to),
+    [subscribed.data, range, filter]
   )
 
-  const groupedAgenda = useMemo(() => {
-    const groups = new Map<string, typeof filteredEvents>()
+  /** Everything on a day */
+  const onDay = (dayKey: string) => ({
+    dayKey,
+    events: eventsOnDay.get(dayKey) ?? [],
+    plan: planOnDay.get(dayKey) ?? [],
+    followUps: followUpsByDay.get(dayKey) ?? [],
+    appointments: appointmentsOnDay.get(dayKey) ?? [],
+    agency: agencyOnDay.get(dayKey) ?? [],
+    subscribed: subscribedOnDay.get(dayKey) ?? []
+  })
+  const dayKeys = [
+    ...new Set(
+      [eventsOnDay, planOnDay, followUpsByDay, appointmentsOnDay, agencyOnDay, subscribedOnDay]
+        // Each map has other values; only the days count here
+        .flatMap((byDay) => [...byDay.keys()])
+    )
+  ]
+    .filter((dayKey) => dayKey >= range.from && dayKey <= range.to)
+    .sort()
 
-    filteredEvents.forEach((event) => {
-      const key = format(event.parsedDate, 'yyyy-MM-dd')
-      const existing = groups.get(key) ?? []
-      groups.set(key, [...existing, event])
-    })
-    // Days with only follow-ups, appointments or agency bookings get a group too
-    for (const dayKey of [
-      ...followUpsByDay.keys(),
-      ...appointmentsOnDay.keys(),
-      ...agencyOnDay.keys(),
-      ...subscribedOnDay.keys()
-    ]) {
-      if (dayKey >= range.start && dayKey <= range.end && !groups.has(dayKey)) {
-        groups.set(dayKey, [])
-      }
-    }
-
-    return Array.from(groups.entries())
-      .sort((a, b) => compareAsc(parseISO(a[0]), parseISO(b[0])))
-      .map(([dayKey, dayEvents]) => ({
-        dayKey,
-        dayLabel: format(parseISO(dayKey), t('EEEE, dd. MMMM yyyy'), { locale: DATE_LOCALE }),
-        items: dayEvents.sort((a, b) => compareAsc(a.parsedDate, b.parsedDate)),
-        followUps: followUpsByDay.get(dayKey) ?? [],
-        appointments: appointmentsOnDay.get(dayKey) ?? [],
-        agency: agencyOnDay.get(dayKey) ?? [],
-        subscribed: subscribedOnDay.get(dayKey) ?? []
-      }))
-  }, [filteredEvents, followUpsByDay, appointmentsOnDay, agencyOnDay, subscribedOnDay, range])
-
-  const highlightedDates = useMemo(() => {
-    return new Set(eventsWithParsedDate.map((event) => format(event.parsedDate, 'yyyy-MM-dd')))
-  }, [eventsWithParsedDate])
-
-  const selectedKey = format(selectedDate, 'yyyy-MM-dd')
-  const selectedDayFollowUps = followUpsByDay.get(selectedKey) ?? []
-  const selectedDayAppointments = appointmentsOnDay.get(selectedKey) ?? []
-  const selectedDayAgency = agencyOnDay.get(selectedKey) ?? []
-  const selectedDaySubscribed = subscribedOnDay.get(selectedKey) ?? []
   const openEvent = (id: number) =>
     navigate({ to: '/events/$eventId', params: { eventId: String(id) } })
+
+  const gridEntries = new Map(
+    dayKeys.map((dayKey): [string, GridEntry[]] => {
+      const day = onDay(dayKey)
+      return [
+        dayKey,
+        [
+          ...day.events.map(
+            (event): GridEntry => ({
+              key: `event:${event.id}`,
+              kind: 'event',
+              label: event.name,
+              title: [event.name, event.bandName, event.venueName, statusText(event)]
+                .filter(Boolean)
+                .join(' · '),
+              status: event.status,
+              cancelled: event.status === 'cancelled',
+              onOpen: () => void openEvent(event.id)
+            })
+          ),
+          ...day.plan.map(
+            (entry): GridEntry => ({
+              key: entry.key,
+              kind: entry.source,
+              // Cut off in a narrow day, the show or release says more than what is due
+              label:
+                entry.target.type === 'band'
+                  ? `${entry.title} · ${entry.detail}`
+                  : `${entry.detail} · ${entry.title}`,
+              title: `${entry.title} · ${entry.detail}`,
+              onOpen: () => openPlanEntry(navigate, entry)
+            })
+          ),
+          ...day.appointments.map((appointment): GridEntry => {
+            const time = appointment.startDate === dayKey ? appointment.startTime : null
+            const label = [time, appointment.title].filter(Boolean).join(' ')
+            return {
+              key: `appointment:${appointment.id}`,
+              kind: 'appointment',
+              label,
+              title: label
+            }
+          }),
+          ...day.agency.map((booking): GridEntry => {
+            const label = [booking.bandName, booking.venueName || booking.city]
+              .filter(Boolean)
+              .join(' · ')
+            return {
+              key: `agency:${booking.id}`,
+              kind: 'agency',
+              label,
+              title: label,
+              cancelled: booking.status === 'cancelled'
+            }
+          }),
+          ...day.followUps.map(
+            (followUp): GridEntry => ({
+              key: `follow-up:${followUp.id}`,
+              kind: 'followUp',
+              label: followUp.note,
+              title: [followUp.note, followUp.record?.name].filter(Boolean).join(' · ')
+            })
+          ),
+          ...day.subscribed.map((entry): GridEntry => {
+            const time = entry.startDate === dayKey ? entry.startTime : null
+            const label = [time, entry.title].filter(Boolean).join(' ')
+            return {
+              key: `subscribed:${entry.key}`,
+              kind: 'subscribed',
+              label,
+              title: `${label} · ${entry.subscriptionName}`,
+              cancelled: entry.cancelled
+            }
+          })
+        ]
+      ]
+    })
+  )
+
+  // The list is the month alone, without the neighbours' days the grid fills up with
+  const monthKey = format(calendarMonth, 'yyyy-MM')
+  const agenda = dayKeys.filter((dayKey) => dayKey.startsWith(monthKey)).map(onDay)
+  const week = startOfWeek(selectedDate, MONDAY)
+  const kindsShown = new Set([...gridEntries.values()].flat().map((entry) => entry.kind))
+
+  const selectedKey = format(selectedDate, 'yyyy-MM-dd')
+  const selectedDay = onDay(selectedKey)
 
   return (
     <div className="flex flex-col w-full h-full p-6 gap-6">
@@ -276,64 +316,180 @@ export default function CalendarPage() {
 
       <CalendarFilterBar filter={filter} onChange={setFilter} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>{t('Event-Kalender')}</CardTitle>
-          </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <Calendar
-              mode="single"
-              required
-              locale={DATE_LOCALE}
-              weekStartsOn={1}
-              selected={selectedDate}
-              onSelect={(date) => {
-                setSelectedDate(date)
-                if (!isSameMonth(date, calendarMonth)) setCalendarMonth(startOfMonth(date))
-              }}
-              month={calendarMonth}
-              onMonthChange={(month) => setCalendarMonth(startOfMonth(month))}
-              // A double click (second click of it) creates an event on the day
-              onDayClick={(date, _modifiers, e) => {
-                if (e.detail === 2) {
-                  setSelectedDate(date)
-                  setWizardOpen(true)
-                }
-              }}
-              className="w-full"
-              modifiers={{
-                hasEvent: (date) => highlightedDates.has(format(date, 'yyyy-MM-dd')),
-                hasFollowUp: (date) => followUpsByDay.has(format(date, 'yyyy-MM-dd')),
-                hasAppointment: (date) => appointmentsOnDay.has(format(date, 'yyyy-MM-dd')),
-                hasAgencyBooking: (date) => agencyOnDay.has(format(date, 'yyyy-MM-dd')),
-                hasSubscribed: (date) => subscribedOnDay.has(format(date, 'yyyy-MM-dd'))
-              }}
-              modifiersClassNames={{
-                hasEvent:
-                  'font-semibold underline decoration-primary decoration-2 underline-offset-4',
-                // A small amber dot in the corner: a follow-up is due that day
-                hasFollowUp:
-                  'relative after:pointer-events-none after:absolute after:right-1.5 after:top-1.5 after:size-1.5 after:rounded-full after:bg-amber-500',
-                // #71: a sky-blue dot in the other corner: an own appointment that day
-                hasAppointment:
-                  'relative before:pointer-events-none before:absolute before:left-1.5 before:top-1.5 before:size-1.5 before:rounded-full before:bg-sky-500',
-                // #103: a teal frame: another agency booked one of the bands that day
-                hasAgencyBooking: 'rounded-md ring-2 ring-inset ring-teal-500/70',
-                // #53: a violet line along the bottom: something in a subscribed calendar
-                hasSubscribed: 'shadow-[inset_0_-3px_0_0_rgb(139_92_246_/_0.55)]'
-              }}
-            />
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => selectDay(new Date())}>
+              {t('Heute')}
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              aria-label={viewMode === 'week' ? t('Vorige Woche') : t('Voriger Monat')}
+              onClick={() => page(-1)}
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8"
+              aria-label={viewMode === 'week' ? t('Nächste Woche') : t('Nächster Monat')}
+              onClick={() => page(1)}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+            <h2 className="text-lg font-semibold" aria-live="polite">
+              {viewMode === 'week'
+                ? `${t('KW {{week}}', { week: getISOWeek(week) })} · ${format(week, DATE_PATTERN)} – ${format(endOfWeek(week, MONDAY), DATE_PATTERN)}`
+                : format(calendarMonth, 'LLLL yyyy', { locale: DATE_LOCALE })}
+            </h2>
+            <Tabs
+              className="ml-auto"
+              value={viewMode}
+              onValueChange={(value) => setViewMode(value as typeof viewMode)}
+            >
+              <TabsList>
+                <TabsTrigger value="month">{t('Monat')}</TabsTrigger>
+                <TabsTrigger value="week">{t('Woche')}</TabsTrigger>
+                <TabsTrigger value="list">{t('Liste')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
 
+          {viewMode === 'list' ? (
+            <Card>
+              <CardContent className="pt-6">
+                {events.isLoading ? (
+                  <p className="text-sm text-muted-foreground">{t('Events werden geladen…')}</p>
+                ) : agenda.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t('Keine Einträge in diesem Monat für diese Auswahl.')}
+                  </p>
+                ) : (
+                  <div className="space-y-5">
+                    {agenda.map((group) => {
+                      const isSelected = group.dayKey === selectedKey
+                      return (
+                        <section key={group.dayKey} className="space-y-3">
+                          <button
+                            type="button"
+                            onClick={() => selectDay(parseISO(group.dayKey))}
+                            className={cn(
+                              'text-sm font-semibold hover:underline',
+                              isSelected ? 'text-foreground' : 'text-muted-foreground'
+                            )}
+                          >
+                            {format(parseISO(group.dayKey), t('EEEE, dd. MMMM yyyy'), {
+                              locale: DATE_LOCALE
+                            })}
+                            {isSelected && t(' · ausgewählt')}
+                          </button>
+
+                          <div className="space-y-3">
+                            {group.events.map((event) => (
+                              <button
+                                key={event.id}
+                                type="button"
+                                onClick={() => openEvent(event.id)}
+                                className={cn(
+                                  'w-full rounded-lg border p-4 text-left hover:bg-muted/50',
+                                  isSelected && 'border-primary/50'
+                                )}
+                              >
+                                <div className="space-y-1">
+                                  <p className="font-medium">{event.name}</p>
+                                  <p className="text-sm text-muted-foreground">
+                                    {event.bandName} {event.venueName ? `@ ${event.venueName}` : ''}
+                                  </p>
+                                  <Badge
+                                    variant="outline"
+                                    className={STATUS_STYLES[event.status] ?? ''}
+                                  >
+                                    {statusText(event)}
+                                  </Badge>
+                                </div>
+                              </button>
+                            ))}
+                            {group.plan.length > 0 && (
+                              <div className="rounded-lg border px-4 py-3">
+                                <PlanEntryList entries={group.plan} />
+                              </div>
+                            )}
+                            {group.agency.length > 0 && (
+                              <div className="rounded-lg border border-teal-200 bg-teal-50/60 px-4 py-3 dark:border-teal-900/60 dark:bg-teal-950/20">
+                                <AgencyBookingList bookings={group.agency} />
+                              </div>
+                            )}
+                            {group.appointments.length > 0 && (
+                              <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 dark:border-sky-900/60 dark:bg-sky-950/20">
+                                <AppointmentList
+                                  appointments={group.appointments}
+                                  day={group.dayKey}
+                                />
+                              </div>
+                            )}
+                            {group.subscribed.length > 0 && (
+                              <div className="rounded-lg border border-violet-200 bg-violet-50/50 px-4 py-3 dark:border-violet-900/60 dark:bg-violet-950/20">
+                                <SubscribedEntryList
+                                  entries={group.subscribed}
+                                  day={group.dayKey}
+                                />
+                              </div>
+                            )}
+                            {group.followUps.length > 0 && (
+                              <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/20">
+                                <FollowUpList followUps={group.followUps} showRecord />
+                              </div>
+                            )}
+                          </div>
+                        </section>
+                      )
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              <CalendarGrid
+                first={viewMode === 'week' ? week : grid.first}
+                weeks={viewMode === 'week' ? 1 : grid.weeks}
+                month={viewMode === 'week' ? null : calendarMonth}
+                selected={selectedDate}
+                entries={gridEntries}
+                maxPerDay={viewMode === 'week' ? 20 : 4}
+                locale={DATE_LOCALE}
+                onSelect={selectDay}
+                onCreate={(date) => {
+                  selectDay(date)
+                  setWizardOpen(true)
+                }}
+                onWeek={(monday) => {
+                  selectDay(monday)
+                  setViewMode('week')
+                }}
+              />
+              <GridLegend kinds={kindsShown} />
+            </>
+          )}
+        </div>
+
+        <Card>
+          <CardContent className="pt-6">
             {/* The selected day: its events and a quick create */}
-            <div className="mt-4 space-y-3 border-t pt-4" data-testid="selected-day">
-              <div className="flex items-center justify-between gap-3">
+            <div className="space-y-3" data-testid="selected-day">
+              <div className="space-y-3">
                 <p className="font-medium">
                   {format(selectedDate, t('EEEE, dd.MM.yyyy'), { locale: DATE_LOCALE })}
+                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                    {t('KW {{week}}', { week: getISOWeek(selectedDate) })}
+                  </span>
                 </p>
                 {/* "+" as text like the other create buttons: the thin Plus icon
                     sat visibly higher than the text in this font */}
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => setFollowUpOpen(true)}>
                     {t('+ Wiedervorlage')}
                   </Button>
@@ -345,11 +501,11 @@ export default function CalendarPage() {
                   </Button>
                 </div>
               </div>
-              {selectedDayEvents.length === 0 ? (
+              {selectedDay.events.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('Keine Events an diesem Tag.')}</p>
               ) : (
                 <div className="space-y-2">
-                  {selectedDayEvents.map((event) => (
+                  {selectedDay.events.map((event) => (
                     <button
                       key={event.id}
                       type="button"
@@ -364,7 +520,18 @@ export default function CalendarPage() {
                   ))}
                 </div>
               )}
-              {selectedDayAgency.length > 0 && (
+              {selectedDay.plan.length > 0 && (
+                <section
+                  aria-label={t('Fristen, Releases und Marketing an diesem Tag')}
+                  className="space-y-2 pt-1"
+                >
+                  <h3 className="text-xs font-medium text-muted-foreground">
+                    {t('Fristen, Releases und Marketing')}
+                  </h3>
+                  <PlanEntryList entries={selectedDay.plan} />
+                </section>
+              )}
+              {selectedDay.agency.length > 0 && (
                 <section
                   aria-label={t('Agenturbuchungen an diesem Tag')}
                   className="space-y-2 pt-1"
@@ -372,10 +539,10 @@ export default function CalendarPage() {
                   <h3 className="text-xs font-medium text-muted-foreground">
                     {t('Agenturbuchungen')}
                   </h3>
-                  <AgencyBookingList bookings={selectedDayAgency} />
+                  <AgencyBookingList bookings={selectedDay.agency} />
                 </section>
               )}
-              {selectedDaySubscribed.length > 0 && (
+              {selectedDay.subscribed.length > 0 && (
                 <section
                   aria-label={t('Abonnierte Kalender an diesem Tag')}
                   className="space-y-2 pt-1"
@@ -383,131 +550,24 @@ export default function CalendarPage() {
                   <h3 className="text-xs font-medium text-muted-foreground">
                     {t('Abonnierte Kalender')}
                   </h3>
-                  <SubscribedEntryList entries={selectedDaySubscribed} day={selectedKey} />
+                  <SubscribedEntryList entries={selectedDay.subscribed} day={selectedKey} />
                 </section>
               )}
-              {selectedDayAppointments.length > 0 && (
+              {selectedDay.appointments.length > 0 && (
                 <section aria-label={t('Termine an diesem Tag')} className="space-y-2 pt-1">
                   <h3 className="text-xs font-medium text-muted-foreground">{t('Termine')}</h3>
-                  <AppointmentList appointments={selectedDayAppointments} day={selectedKey} />
+                  <AppointmentList appointments={selectedDay.appointments} day={selectedKey} />
                 </section>
               )}
-              {selectedDayFollowUps.length > 0 && (
+              {selectedDay.followUps.length > 0 && (
                 <section aria-label={t('Wiedervorlagen an diesem Tag')} className="space-y-2 pt-1">
                   <h3 className="text-xs font-medium text-muted-foreground">
                     {t('Wiedervorlagen')}
                   </h3>
-                  <FollowUpList followUps={selectedDayFollowUps} showRecord />
+                  <FollowUpList followUps={selectedDay.followUps} showRecord />
                 </section>
               )}
             </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <CardTitle>
-                {viewMode === 'day'
-                  ? t('Agenda für den {{format}}', { format: format(selectedDate, DATE_PATTERN) })
-                  : viewMode === 'week'
-                    ? t('Agenda für die Woche vom {{format}}', {
-                        format: format(startOfWeek(selectedDate, { weekStartsOn: 1 }), DATE_PATTERN)
-                      })
-                    : t('Agenda für {{format}}', {
-                        format: format(activeMonthDate, 'MMMM yyyy', { locale: DATE_LOCALE })
-                      })}
-              </CardTitle>
-              <Tabs
-                value={viewMode}
-                onValueChange={(value) => setViewMode(value as 'day' | 'week' | 'month')}
-              >
-                <TabsList>
-                  <TabsTrigger value="day">{t('Tag')}</TabsTrigger>
-                  <TabsTrigger value="week">{t('Woche')}</TabsTrigger>
-                  <TabsTrigger value="month">{t('Monat')}</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {events.isLoading ? (
-              <p className="text-sm text-muted-foreground">{t('Events werden geladen…')}</p>
-            ) : groupedAgenda.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t(
-                  'Keine Events, Agenturbuchungen, Termine oder Wiedervorlagen für diese Auswahl.'
-                )}
-              </p>
-            ) : (
-              <div className="space-y-5">
-                {groupedAgenda.map((group) => {
-                  const isSelected = group.dayKey === selectedKey
-                  return (
-                    <section key={group.dayKey} className="space-y-3">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDate(parseISO(group.dayKey))}
-                        className={cn(
-                          'text-sm font-semibold hover:underline',
-                          isSelected ? 'text-foreground' : 'text-muted-foreground'
-                        )}
-                      >
-                        {group.dayLabel}
-                        {isSelected && t(' · ausgewählt')}
-                      </button>
-
-                      <div className="space-y-3">
-                        {group.items.map((event) => (
-                          <button
-                            key={event.id}
-                            type="button"
-                            onClick={() => openEvent(event.id)}
-                            className={cn(
-                              'w-full rounded-lg border p-4 text-left hover:bg-muted/50',
-                              isSelected && 'border-primary/50'
-                            )}
-                          >
-                            <div className="space-y-1">
-                              <p className="font-medium">{event.name}</p>
-                              <p className="text-sm text-muted-foreground">
-                                {event.bandName} {event.venueName ? `@ ${event.venueName}` : ''}
-                              </p>
-                              <Badge
-                                variant="outline"
-                                className={STATUS_STYLES[event.status] ?? ''}
-                              >
-                                {statusText(event)}
-                              </Badge>
-                            </div>
-                          </button>
-                        ))}
-                        {group.agency.length > 0 && (
-                          <div className="rounded-lg border border-teal-200 bg-teal-50/60 px-4 py-3 dark:border-teal-900/60 dark:bg-teal-950/20">
-                            <AgencyBookingList bookings={group.agency} />
-                          </div>
-                        )}
-                        {group.appointments.length > 0 && (
-                          <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 dark:border-sky-900/60 dark:bg-sky-950/20">
-                            <AppointmentList appointments={group.appointments} day={group.dayKey} />
-                          </div>
-                        )}
-                        {group.subscribed.length > 0 && (
-                          <div className="rounded-lg border border-violet-200 bg-violet-50/50 px-4 py-3 dark:border-violet-900/60 dark:bg-violet-950/20">
-                            <SubscribedEntryList entries={group.subscribed} day={group.dayKey} />
-                          </div>
-                        )}
-                        {group.followUps.length > 0 && (
-                          <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/20">
-                            <FollowUpList followUps={group.followUps} showRecord />
-                          </div>
-                        )}
-                      </div>
-                    </section>
-                  )
-                })}
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>

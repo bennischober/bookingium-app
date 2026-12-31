@@ -28,6 +28,7 @@ import {
 } from '@/components/map/radiusDisplay'
 import { usePaymentBehaviour } from '@/hooks/usePaymentBehaviour'
 import { SwappableEntityCard } from './SwappableEntityCard'
+import { EventTimeline } from '@/components/timeline/EventTimeline'
 import { EventStatusLine } from './EventStatusLine'
 import { Tip } from '@/components/Tip'
 import { ReadOnlyField } from './ReadOnlyField'
@@ -204,6 +205,7 @@ export function OverviewTab({
     <div className="space-y-6">
       <Tip id="eventOverview" />
       <EventStatusLine event={event} />
+      <EventTimeline event={event} />
       <ShowWeatherLine eventId={event.id} />
 
       {/* ── Who takes part: one row each, changed in place ── */}

@@ -624,6 +624,13 @@
       "when": 1798720349181,
       "tag": "0088_receipt_expense_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "6",
+      "when": 1798721401726,
+      "tag": "0089_follow_up_release",
+      "breakpoints": true
     }
   ]
 }

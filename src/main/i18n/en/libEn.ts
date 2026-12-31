@@ -195,5 +195,13 @@ export const libEn: Record<string, string> = {
   'KSK-Jahresliste (in der Auswertung): Honorare eines Jahres für die Meldung bis 31. März, mit CSV-Export. Das Honorar trägst du beim Beleg ein, Acts eigener Events kommen von selbst dazu.':
     "KSK list (in the report): a year's fees for the report due 31 March, with CSV export. Enter the fee on the receipt; acts of your own events are added by themselves.",
   'Kontoauszüge korrigiert: Eine Buchung konnte doppelt zugeordnet werden. Bitte sieh deine bisherigen Zuordnungen einmal durch.':
-    'Bank statements corrected: a booking could be assigned twice. Please look through your assignments once.'
+    'Bank statements corrected: a booking could be assigned twice. Please look through your assignments once.',
+  'Auswertung „Einnahmen & Ausgaben“: Wofür gibst du Geld aus, was bleibt übrig, und wie war es im Vorjahr? Mit Filtern für Zeitraum, Band, Kunde und mehr, Hinweisen, Budgets, Ausblick und CSV-Export.':
+    'Report “Income & expenses”: what you spend money on, what is left, and how it was last year. With filters for period, band, customer and more, hints, budgets, an outlook and CSV export.',
+  'Belege bekommen ein „Wofür“ (z. B. Reise & Hotel, Technik, Marketing). Für neue Belege schlägt Bookingium das vom letzten Beleg desselben Lieferanten vor, bei alten trägst du es direkt in der Belegliste ein.':
+    "Receipts say what they were for (e.g. travel & hotel, equipment, marketing). For new ones Bookingium suggests what the supplier's last receipt had; for old ones, set it right in the list of receipts.",
+  'Zeitplan: Events, Releases, Marketing und die Pflichten eigener Events zeigen auf einer Zeitleiste, was wann erledigt sein muss. Eigene Punkte trägst du bei Events und Releases mit „+ Punkt“ ein, und der Zeitplan lässt sich einklappen.':
+    'Schedule: events, releases, marketing and the duties of your own events show on a time line what has to be done by when. On events and releases, add items of your own with “+ Item”; the schedule can be folded.',
+  'Neuer Kalender: Monat und Woche mit Kalenderwochen, Einträge stehen direkt im Tag. Dazu kommen Fristen (Advancing, Vorkasse, Optionen) sowie Releases und Marketing, alles über „Alle Kalender“ filterbar.':
+    'New calendar: month and week with week numbers, entries right on their day. Deadlines (advancing, advance payments, options) and releases and marketing are new in it; filter them under “All calendars”.'
 }

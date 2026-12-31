@@ -50,7 +50,6 @@ export const pagesEn: Record<string, string> = {
   'EEEE, dd. MMMM yyyy': 'EEEE, d MMMM yyyy',
   'Tag anklicken, um seine Events, Termine und Wiedervorlagen zu sehen oder dort etwas Neues anzulegen (Doppelklick legt direkt ein Event an).':
     'Click a day to see its events, appointments and follow-ups or to add something new there (double-click creates an event directly).',
-  'Event-Kalender': 'Event calendar',
   'EEEE, dd.MM.yyyy': 'EEEE, dd/MM/yyyy',
   '+ Wiedervorlage': '+ Follow-up',
   '+ Termin': '+ Appointment',
@@ -60,13 +59,8 @@ export const pagesEn: Record<string, string> = {
   'Termine an diesem Tag': 'Appointments on this day',
   Termine: 'Appointments',
   'Wiedervorlagen an diesem Tag': 'Follow-ups on this day',
-  'Agenda für den {{format}}': 'Agenda for {{format}}',
-  'Agenda für die Woche vom {{format}}': 'Agenda for the week of {{format}}',
-  'Agenda für {{format}}': 'Agenda for {{format}}',
   Woche: 'Week',
   Monat: 'Month',
-  'Keine Events, Agenturbuchungen, Termine oder Wiedervorlagen für diese Auswahl.':
-    'No events, agency bookings, appointments or follow-ups for this selection.',
   'Ja, für eigene Rechnungen': 'Yes, for own invoices',
   'Steuer & Register': 'Tax & register',
   Registernummer: 'Registration number',

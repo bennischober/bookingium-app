@@ -44,6 +44,9 @@ export class FollowUpMapper {
       const name = `${row.personFirstName ?? ''} ${row.personLastName}`.trim()
       return { type: 'person', id: followUp.person_id, name }
     }
+    if (followUp.release_id !== null && row.releaseTitle !== null) {
+      return { type: 'release', id: followUp.release_id, name: row.releaseTitle }
+    }
     if (followUp.invoice_id !== null) {
       // Drafts have no number yet
       const invoice =

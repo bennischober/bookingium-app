@@ -33,6 +33,8 @@ import {
   type MarketingActionDto,
   type MarketingActionScope
 } from '../../../../../main/api/schemas/marketing.schema'
+import { Timeline } from '@/components/timeline/Timeline'
+import { marketingItems } from '@/components/timeline/timelineItems'
 import { MarketingActionDialog, type MarketingActionPreset } from './MarketingActionDialog'
 import { costTotals } from './marketingFilters'
 import { t } from '../../../../../main/i18n/translate'
@@ -141,6 +143,8 @@ export function MarketingActions({
           </span>
         )}
       </div>
+
+      {!compact && <Timeline items={marketingItems(shown)} min={2} />}
 
       {actions.isLoading ? (
         <p className="text-sm text-muted-foreground">{t('Wird geladen…')}</p>

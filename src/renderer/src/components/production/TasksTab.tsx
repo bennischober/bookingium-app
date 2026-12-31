@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { Timeline } from '@/components/timeline/Timeline'
 import { trpcReact } from '@/lib/trpc'
 import { toast } from '@/lib/toast'
 import { cn, formatShortDate } from '@/lib/utils'
@@ -55,6 +56,22 @@ export function TasksTab({ production }: { production: ProductionDto }) {
           }
         )}
       </p>
+
+      <Timeline
+        min={2}
+        items={production.tasks.flatMap((task) =>
+          task.dueDate
+            ? [
+                {
+                  key: `task:${task.id}`,
+                  label: task.title,
+                  date: task.dueDate,
+                  state: task.doneAt ? 'done' : 'open'
+                }
+              ]
+            : []
+        )}
+      />
 
       {TaskCategory.options.map((group) => {
         const tasks = production.tasks.filter((task) => task.category === group)

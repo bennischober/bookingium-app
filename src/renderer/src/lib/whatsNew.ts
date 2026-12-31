@@ -3,6 +3,20 @@ import { t } from '../../../main/i18n/translate'
 
 /** Highlights per minor version ("1.6"); a patch release shows its minor's list */
 export const WHATS_NEW: Record<string, string[]> = {
+  '1.18': [
+    t(
+      'Auswertung „Einnahmen & Ausgaben“: Wofür gibst du Geld aus, was bleibt übrig, und wie war es im Vorjahr? Mit Filtern für Zeitraum, Band, Kunde und mehr, Hinweisen, Budgets, Ausblick und CSV-Export.'
+    ),
+    t(
+      'Belege bekommen ein „Wofür“ (z. B. Reise & Hotel, Technik, Marketing). Für neue Belege schlägt Bookingium das vom letzten Beleg desselben Lieferanten vor, bei alten trägst du es direkt in der Belegliste ein.'
+    ),
+    t(
+      'Zeitplan: Events, Releases, Marketing und die Pflichten eigener Events zeigen auf einer Zeitleiste, was wann erledigt sein muss. Eigene Punkte trägst du bei Events und Releases mit „+ Punkt“ ein, und der Zeitplan lässt sich einklappen.'
+    ),
+    t(
+      'Neuer Kalender: Monat und Woche mit Kalenderwochen, Einträge stehen direkt im Tag. Dazu kommen Fristen (Advancing, Vorkasse, Optionen) sowie Releases und Marketing, alles über „Alle Kalender“ filterbar.'
+    )
+  ],
   '1.17': [
     t(
       'Rechnung aus dem Event: „Rechnung erstellen“ im Geld-Tab bietet Gage, jede Vorkasse und die Abrechnung mit Betrag an. Ist die Vorkasse-Rechnung bezahlt, gilt auch die Vorkasse als bezahlt.'
