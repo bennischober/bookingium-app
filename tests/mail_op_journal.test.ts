@@ -16,7 +16,9 @@ import { MAIL_API_METHODS } from '../src/main/mailclient/protocol'
 import {
   STUCK_MS,
   actionResult,
+  discardAllConfirm,
   discardConfirm,
+  discardable,
   isUnclearSendOp,
   opActions,
   opAge,
@@ -155,6 +157,24 @@ describe('what the panel offers', () => {
     expect(discardConfirm(unclear).description).toMatch(/vielleicht trotzdem/)
     const [rejected] = opEntries([summary({ state: 'conflict' })], NOW)
     expect(discardConfirm(rejected).title).toContain('Markierung ändern')
+  })
+
+  it('discards all but the running ones, and warns once if an unclear send is among them', () => {
+    const entries = opEntries(
+      [
+        summary({ id: 'a', state: 'conflict' }),
+        summary({ id: 'b', state: 'pending', error: 'offline' }),
+        summary({ id: 'c', state: 'running', updatedAt: ago(5 * 60_000) })
+      ],
+      NOW
+    )
+    expect(entries).toHaveLength(3)
+    const all = discardable(entries)
+    expect(all.map((e) => e.op.id).sort()).toEqual(['a', 'b'])
+    expect(discardAllConfirm(all).title).toContain('2')
+    expect(discardAllConfirm(all).description).not.toMatch(/vielleicht trotzdem/)
+    const unclear = opEntries([summary({ kind: 'send', state: 'unknown' })], NOW)
+    expect(discardAllConfirm([...all, ...unclear]).description).toMatch(/vielleicht trotzdem/)
   })
 })
 

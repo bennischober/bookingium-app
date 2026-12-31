@@ -48,7 +48,7 @@ export function MailHeader({
   sync: ReturnType<typeof useMailSyncStatus>
   failed: (title: string) => (error: unknown) => void
 }) {
-  const { runningOp, opList, opNow, busyOpId, runOpAction } = ops
+  const { runningOp, opList, opNow, busyOpId, runOpAction, discardAllOps } = ops
   const { syncStatus, folderNameOf, retryFolder } = sync
   return (
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-2">
@@ -101,6 +101,7 @@ export function MailHeader({
             now={opNow}
             busyId={busyOpId}
             onAction={(entry, action) => void runOpAction(entry, action)}
+            onDiscardAll={() => void discardAllOps()}
           />
         )}
         <SyncIndicator

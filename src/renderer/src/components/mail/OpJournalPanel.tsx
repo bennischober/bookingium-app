@@ -12,10 +12,12 @@ import {
 import { cn } from '@/lib/utils'
 import {
   ACTION_LABELS,
+  ALL_OPS,
   ATTENTION_LABELS,
   type OpAction,
   type OpEntry,
   attentionHint,
+  discardable,
   opAge,
   opBadge,
   opKindLabel,
@@ -32,13 +34,15 @@ export function OpJournalPanel({
   entries,
   now,
   busyId,
-  onAction
+  onAction,
+  onDiscardAll
 }: {
   entries: OpEntry[]
   now: number
-  /** the op whose action is running; its buttons are disabled meanwhile */
+  /** the op whose action is running (ALL_OPS: all); its buttons are disabled meanwhile */
   busyId: string | null
   onAction: (entry: OpEntry, action: OpAction) => void
+  onDiscardAll: () => void
 }) {
   const [open, setOpen] = useState(false)
   const badge = opBadge(entries)
@@ -72,6 +76,17 @@ export function OpJournalPanel({
               )}
             </SheetDescription>
           </SheetHeader>
+          {discardable(entries).length > 1 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-4"
+              disabled={busyId !== null}
+              onClick={onDiscardAll}
+            >
+              {t('Alle verwerfen')}
+            </Button>
+          )}
           {entries.length === 0 ? (
             <p className="mt-4 text-sm text-muted-foreground">{t('Nichts offen.')}</p>
           ) : (
@@ -81,7 +96,7 @@ export function OpJournalPanel({
                   key={entry.op.id}
                   entry={entry}
                   now={now}
-                  busy={busyId === entry.op.id}
+                  busy={busyId === ALL_OPS || busyId === entry.op.id}
                   onAction={onAction}
                 />
               ))}

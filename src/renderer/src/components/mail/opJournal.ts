@@ -178,6 +178,29 @@ export function discardConfirm(entry: OpEntry): {
   }
 }
 
+/** `busyOpId` while "Alle verwerfen" runs: every row is busy */
+export const ALL_OPS = 'all'
+
+/** The ops "Alle verwerfen" takes: a running one cannot be cancelled */
+export function discardable(entries: readonly OpEntry[]): OpEntry[] {
+  return entries.filter((entry) => entry.actions.includes('discard'))
+}
+
+/** One question for all of them; says so when an unclear send is among them */
+export function discardAllConfirm(entries: readonly OpEntry[]): ReturnType<typeof discardConfirm> {
+  const lost = t(
+    'Die Änderungen werden nicht mehr an den Server übertragen. Die Ansicht zeigt danach wieder den Stand des Servers.'
+  )
+  const unclear = t(
+    'Darunter ist ein unklarer Versand: Diese E-Mail ist vielleicht trotzdem beim Empfänger angekommen.'
+  )
+  return {
+    title: t('Alle {{count}} offenen Änderungen verwerfen?', { count: entries.length }),
+    description: entries.some((e) => e.attention === 'unclear') ? `${lost} ${unclear}` : lost,
+    confirmLabel: t('Alle verwerfen')
+  }
+}
+
 /** The toast after "Prüfen" or "Erneut versuchen", from the core's outcome */
 export function actionResult(
   action: 'resolve' | 'retry',

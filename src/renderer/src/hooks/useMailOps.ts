@@ -7,10 +7,13 @@ import { confirmAction } from '@/lib/confirm'
 import { VISIBLE_OPS } from '@/components/mail/opLabel'
 import { refreshBatcher, refreshPlan } from '@/components/mail/mailRefresh'
 import {
+  ALL_OPS,
   type OpAction,
   type OpEntry,
   actionResult,
+  discardAllConfirm,
   discardConfirm,
+  discardable,
   opEntries
 } from '@/components/mail/opJournal'
 import { t } from '../../../main/i18n/translate'
@@ -100,5 +103,22 @@ export function useMailOps({
     }
   }
 
-  return { runningOp, opList, opNow, busyOpId, runOpAction }
+  // "Alle verwerfen": asks once. An op that settled or started running meanwhile is refused by
+  // the core; the others still go.
+  const discardAllOps = async () => {
+    const entries = discardable(opList)
+    if (!(await confirmAction({ ...discardAllConfirm(entries), destructive: true }))) return
+    setBusyOpId(ALL_OPS)
+    const results = await Promise.allSettled(
+      entries.map((entry) => mailApi.cancelOp(entry.op.id, accountId))
+    )
+    const refused = results.find((r) => r.status === 'rejected')
+    if (refused) failed(t('Nicht alle Änderungen konnten verworfen werden'))(refused.reason)
+    else toast.success(t('Verworfen'))
+    setBusyOpId(null)
+    void openOps.refetch()
+    refreshLists()
+  }
+
+  return { runningOp, opList, opNow, busyOpId, runOpAction, discardAllOps }
 }

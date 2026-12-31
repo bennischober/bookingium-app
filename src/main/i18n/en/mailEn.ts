@@ -278,6 +278,13 @@ export const mailEn: Record<string, string> = {
   '„{{opKindLabel}}“ verwerfen?': 'Discard “{{opKindLabel}}”?',
   'Die Änderung wird nicht mehr an den Server übertragen. Die Ansicht zeigt danach wieder den Stand des Servers.':
     "The change will no longer be sent to the server. The view then shows the server's state again.",
+  'Alle verwerfen': 'Discard all',
+  'Alle {{count}} offenen Änderungen verwerfen?': 'Discard all {{count}} open changes?',
+  'Die Änderungen werden nicht mehr an den Server übertragen. Die Ansicht zeigt danach wieder den Stand des Servers.':
+    "The changes will no longer be sent to the server. The view then shows the server's state again.",
+  'Darunter ist ein unklarer Versand: Diese E-Mail ist vielleicht trotzdem beim Empfänger angekommen.':
+    'One of them is an unclear delivery: that email may still have reached the recipient.',
+  'Nicht alle Änderungen konnten verworfen werden': 'Not all changes could be discarded',
   'Die E-Mail liegt im Ordner Gesendet; sie wurde verschickt.':
     'The email is in the Sent folder; it has been sent.',
   'Nicht im Ordner Gesendet gefunden. Ob die E-Mail angekommen ist, bleibt unklar.':
