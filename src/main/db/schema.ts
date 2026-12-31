@@ -914,6 +914,8 @@ export const receipt = sqliteTable(
     in_datev: integer('in_datev', { mode: 'boolean' }).default(false).notNull(),
     // Of it, the fee to a self-employed artist: net euro cents for the KSK report, null = none
     ksk_cents: integer('ksk_cents'),
+    // What the money was spent on (ExpenseKind, "Wofür"), '' = not said yet
+    expense_kind: text('expense_kind').default('').notNull(),
     // What the costs belong to (Ergebnis): one show, or a whole tour by its name; neither = none
     deal_memo_id: integer('deal_memo_id').references(() => deal_memo.id, { onDelete: 'set null' }),
     tour: text('tour').default('').notNull(),

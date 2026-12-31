@@ -483,8 +483,6 @@ export const pagesEn: Record<string, string> = {
   Auswertung: 'Report',
   'Gagen pro Monat (netto)': 'Fees per month (net)',
   '{{month}}: {{fees}} aus {{count}} Shows': '{{month}}: {{fees}} from {{count}} shows',
-  'Shows, Gagen und Rechnungen eines Jahres, je Band und Monat. Gagen zählen, sobald die Show bestätigt ist. Beträge netto in Euro.':
-    'Shows, fees and invoices of a year, per band and month. Fees count once the show is confirmed. Amounts are net in euros.',
   'davon {{count}} bestätigt': '{{count}} of them confirmed',
   'Gagen (netto)': 'Fees (net)',
   'Abgerechnet (netto)': 'Invoiced (net)',

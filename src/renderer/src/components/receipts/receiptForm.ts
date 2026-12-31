@@ -45,6 +45,7 @@ export function formStateOfReceipt(receipt: ReceiptDto): ReceiptFormState {
     dealMemoId: receipt.dealMemoId,
     tour: receipt.tour,
     kskCents: receipt.kskCents,
+    expenseKind: receipt.expenseKind,
     fileName: receipt.fileName.replace(/\.(pdf|xml)$/i, '')
   })
 }

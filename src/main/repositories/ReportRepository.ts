@@ -1,9 +1,9 @@
 import { injectable } from 'tsyringe'
-import { and, eq, inArray, isNotNull, like, ne, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, isNull, like, ne, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { db } from '../db'
 import { schema } from '../db/schema'
-import { invoicePaidCents } from './BankStatementRepository'
+import { invoicePaidCents, invoicePaidOn } from './BankStatementRepository'
 
 /** Statuses an invoice is on record with: issued, overdue or paid (not a draft) */
 const ON_RECORD = ['issued', 'overdue', 'paid']
@@ -62,6 +62,89 @@ export class ReportRepository {
           like(schema.invoice.issue_date, `${year}-%`),
           eq(schema.invoice.kind, 'invoice'),
           inArray(schema.invoice.status, ON_RECORD)
+        )
+      )
+      .all()
+  }
+
+  /** Every show with its band and tour, to place costs and invoices */
+  financeShows() {
+    const memo = schema.deal_memo
+    return db
+      .select({
+        id: memo.id,
+        name: memo.name,
+        tour: memo.tour,
+        bandId: memo.band_id,
+        bandName: schema.band.name
+      })
+      .from(memo)
+      .leftJoin(schema.band, eq(schema.band.id, memo.band_id))
+      .all()
+  }
+
+  /** Every invoice on record (no cancelled ones, no Stornorechnungen) and how it was paid */
+  financeInvoices() {
+    const invoice = schema.invoice
+    const snapshot = schema.invoice_party_snapshot
+    return db
+      .select({
+        id: invoice.id,
+        number: invoice.invoice_number,
+        date: invoice.issue_date,
+        dueDate: invoice.due_date,
+        status: invoice.status,
+        currency: invoice.currency,
+        netCents: invoice.subtotal_net_cents,
+        grossCents: invoice.total_gross_cents,
+        paidCents: invoicePaidCents,
+        paidOn: invoicePaidOn,
+        // The company as it is called today, so a renamed customer stays one customer
+        party: sql<string>`coalesce(${schema.company.name}, ${snapshot.legal_name}, '')`,
+        eventId: invoice.deal_memo_id
+      })
+      .from(invoice)
+      .leftJoin(snapshot, eq(snapshot.id, invoice.recipient_snapshot_id))
+      .leftJoin(schema.company, eq(schema.company.id, snapshot.source_company_id))
+      .where(and(eq(invoice.kind, 'invoice'), inArray(invoice.status, ON_RECORD)))
+      .all()
+  }
+
+  /** Every receipt that is a cost of its own: a trip counts its receipts and report itself */
+  financeReceipts() {
+    const receipt = schema.receipt
+    return db
+      .select({
+        id: receipt.id,
+        date: receipt.receipt_date,
+        party: sql<string>`coalesce(${schema.company.name}, ${receipt.supplier_name})`,
+        reference: receipt.reference,
+        eventId: receipt.deal_memo_id,
+        tour: receipt.tour,
+        expenseKind: receipt.expense_kind,
+        cents: receipt.amount_cents,
+        currency: receipt.currency
+      })
+      .from(receipt)
+      .leftJoin(schema.company, eq(schema.company.id, receipt.supplier_company_id))
+      .where(and(isNull(receipt.trip_id), eq(receipt.trip_report, false)))
+      .all()
+  }
+
+  /** Confirmed shows still to come with a fee and no invoice; acts of own events are costs */
+  uninvoicedShows(today: string) {
+    const memo = schema.deal_memo
+    return db
+      .select({ date: memo.date, feeCents: sql<number>`${memo.guarantee_cents}` })
+      .from(memo)
+      .where(
+        and(
+          gte(memo.date, today),
+          eq(memo.status, 'confirmed'),
+          isNotNull(memo.guarantee_cents),
+          isNull(memo.production_id),
+          sql`NOT EXISTS (SELECT 1 FROM "invoice" "i" WHERE "i"."deal_memo_id" = "deal_memo"."id"
+            AND "i"."status" IN ('issued', 'overdue', 'paid') AND "i"."kind" = 'invoice')`
         )
       )
       .all()
@@ -126,6 +209,14 @@ export class ReportRepository {
         db
           .select({ year: sql<string>`substr(${schema.invoice.issue_date}, 1, 4)` })
           .from(schema.invoice)
+      )
+      .union(
+        db
+          .select({ year: sql<string>`substr(${schema.receipt.receipt_date}, 1, 4)` })
+          .from(schema.receipt)
+      )
+      .union(
+        db.select({ year: sql<string>`substr(${schema.trip.end_at}, 1, 4)` }).from(schema.trip)
       )
       .all()
     return rows

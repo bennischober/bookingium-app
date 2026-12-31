@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MonthInput, PaginationInput, createPaginatedResponse } from './base.schema'
 import { DATEV_CATEGORY_LABELS, DatevCategory } from './datev.schema'
+import { t } from '../../i18n/translate'
 
 // #225: received documents (Belege) - incoming invoices, credit card and cash receipts,
 // travel expenses - stored as one PDF each and handed to DATEV under their category.
@@ -23,6 +24,39 @@ export const RECEIPT_CATEGORIES: readonly ReceiptCategory[] = [
   'cash',
   'other'
 ]
+
+/** What the money was spent on ("Wofür"); the DATEV category only says how a receipt is filed */
+export const ExpenseKind = z.enum([
+  'travel',
+  'equipment',
+  'fees',
+  'marketing',
+  'software',
+  'office',
+  'rent',
+  'insurance',
+  'tax',
+  'hospitality',
+  'other'
+])
+export type ExpenseKind = z.infer<typeof ExpenseKind>
+
+export const EXPENSE_KIND_LABELS: Record<ExpenseKind, string> = {
+  travel: t('Reise & Hotel'),
+  equipment: t('Technik & Equipment'),
+  fees: t('Gagen & Honorare'),
+  marketing: t('Marketing'),
+  software: t('Software & Abos'),
+  office: t('Büro & Telefon'),
+  rent: t('Miete'),
+  insurance: t('Versicherung & Beiträge'),
+  tax: t('Steuer & Beratung'),
+  hospitality: t('Bewirtung'),
+  other: t('Sonstiges')
+}
+
+/** '' = not said yet */
+export const ExpenseKindOrNone = z.union([ExpenseKind, z.literal('')])
 
 /** File types a receipt can come from; images become a PDF on the way in */
 export const RECEIPT_FILE_TYPES = ['pdf', 'xml', 'jpg', 'jpeg', 'png', 'heic', 'heif'] as const
@@ -70,6 +104,7 @@ export const ReceiptDto = z.object({
   dealMemoId: z.number().nullable(),
   tour: z.string(),
   kskCents: z.number().nullable(),
+  expenseKind: ExpenseKindOrNone,
   datev: ReceiptDatevState,
   /** When it went to DATEV (UTC timestamp), null if not yet */
   datevSentAt: z.string().nullable(),
@@ -86,7 +121,9 @@ export const ReceiptListInput = PaginationInput.extend({
   /** Only receipts not handed to DATEV yet */
   notSent: z.boolean().optional(),
   /** Only receipts dated in this month */
-  month: MonthInput
+  month: MonthInput,
+  /** '' = only those without one */
+  expenseKind: ExpenseKindOrNone.optional()
 })
 export type ReceiptListInput = z.infer<typeof ReceiptListInput>
 
@@ -116,7 +153,8 @@ export const ReceiptFields = z.object({
   dealMemoId: z.number().int().positive().nullable().default(null),
   tour: z.string().trim().default(''),
   /** Of it, the fee to a self-employed artist, net in euro cents (KSK report) */
-  kskCents: z.number().int().positive().nullable().default(null)
+  kskCents: z.number().int().positive().nullable().default(null),
+  expenseKind: ExpenseKindOrNone.default('')
 })
 export type ReceiptFields = z.infer<typeof ReceiptFields>
 
@@ -125,6 +163,15 @@ export type CreateReceiptInput = z.infer<typeof CreateReceiptInput>
 
 export const UpdateReceiptInput = ReceiptFields.extend({ id: z.number().int().positive() })
 export type UpdateReceiptInput = z.infer<typeof UpdateReceiptInput>
+
+export const SetExpenseKindInput = z.object({
+  id: z.number().int().positive(),
+  expenseKind: ExpenseKindOrNone
+})
+export const SuggestExpenseKindInput = z.object({
+  supplierCompanyId: z.number().int().positive().nullable(),
+  supplierName: z.string().trim()
+})
 
 /** What reading a file suggests for a new receipt; e-invoices fill most of it */
 export const ReceiptDraft = z.object({

@@ -1,4 +1,4 @@
-import { and, desc, eq, like, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, like, ne, or, sql, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import { injectable } from 'tsyringe'
 import { db } from '../db'
@@ -78,6 +78,28 @@ export class ReceiptRepository {
     db.delete(receipt).where(eq(receipt.id, id)).run()
   }
 
+  /** The expense kind of the supplier's newest receipt that has one, '' for none */
+  lastKindOf(supplierCompanyId: number | null, supplierName: string): string {
+    const name = supplierName.trim()
+    if (supplierCompanyId === null && !name) return ''
+    return (
+      db
+        .select({ kind: receipt.expense_kind })
+        .from(receipt)
+        .leftJoin(supplier, eq(supplier.id, receipt.supplier_company_id))
+        .where(
+          and(
+            ne(receipt.expense_kind, ''),
+            supplierCompanyId !== null
+              ? eq(receipt.supplier_company_id, supplierCompanyId)
+              : sql`lower(${supplierLabel}) = lower(${name})`
+          )
+        )
+        .orderBy(sql`${receipt.receipt_date} DESC`, desc(receipt.id))
+        .get()?.kind ?? ''
+    )
+  }
+
   /** The id of the company invoices go out from by default, null if none is set */
   defaultCompanyId(): number | null {
     return (
@@ -100,6 +122,9 @@ export class ReceiptRepository {
     if (input.category) conditions.push(eq(receipt.category, input.category))
     if (input.notSent) conditions.push(sql`${sentAt} IS NULL AND ${receipt.in_datev} = 0`)
     if (input.month) conditions.push(sql`substr(${receipt.receipt_date}, 1, 7) = ${input.month}`)
+    if (input.expenseKind !== undefined) {
+      conditions.push(eq(receipt.expense_kind, input.expenseKind))
+    }
     const search = input.search?.trim()
     if (search) {
       const pattern = `%${search}%`

@@ -1,5 +1,10 @@
 import type { ReceiptRow } from '../../repositories/ReceiptRepository'
-import type { ReceiptCategory, ReceiptDto, ReceiptPendingDto } from '../schemas/receipt.schema'
+import type {
+  ExpenseKind,
+  ReceiptCategory,
+  ReceiptDto,
+  ReceiptPendingDto
+} from '../schemas/receipt.schema'
 
 export class ReceiptMapper {
   static toDto(row: ReceiptRow): ReceiptDto {
@@ -24,6 +29,7 @@ export class ReceiptMapper {
       dealMemoId: r.deal_memo_id,
       tour: r.tour,
       kskCents: r.ksk_cents,
+      expenseKind: r.expense_kind as ExpenseKind | '',
       datev: row.datevSentAt ? 'sent' : row.datevAny ? 'pending' : r.in_datev ? 'external' : 'none',
       datevSentAt: row.datevSentAt,
       paidCents: row.paidCents,

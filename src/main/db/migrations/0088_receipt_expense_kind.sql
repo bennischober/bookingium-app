@@ -1,0 +1,1 @@
+ALTER TABLE `receipt` ADD `expense_kind` text DEFAULT '' NOT NULL;

@@ -27,7 +27,9 @@ import {
 } from '@/components/ui/dialog'
 import { CostTargetSelect } from '@/components/costs/CostTargetSelect'
 import { EInvoiceCompanyDialog } from '@/components/company/EInvoiceCompanyDialog'
+import { ExpenseKindSelect } from './ExpenseKindSelect'
 import {
+  EXPENSE_KIND_LABELS,
   RECEIPT_CATEGORIES,
   RECEIPT_CATEGORY_LABELS,
   type ReceiptCategory,
@@ -171,6 +173,16 @@ export function ReceiptDialog({
     if (receipt) update.mutate({ ...fields, id: receipt.id })
     else if (source) create.mutate({ ...fields, source })
   }
+
+  // An answer for the supplier now typed; a kind already chosen is left alone
+  const suggestion = trpcReact.receipt.suggestExpenseKind.useQuery(
+    {
+      supplierCompanyId: state?.supplierCompanyId ?? null,
+      supplierName: state?.supplierName ?? ''
+    },
+    { enabled: state !== null && !state.expenseKind, staleTime: 0 }
+  )
+  const suggestedKind = state && !state.expenseKind ? suggestion.data : ''
 
   const saving = create.isPending || update.isPending
   const companyOptions = (companies.data ?? []).map((c) => ({ value: c.id, label: c.name }))
@@ -388,6 +400,29 @@ export function ReceiptDialog({
                 </Button>
               </div>
             )}
+
+            <div>
+              <Label htmlFor="receipt-expense-kind" className="mb-1 block">
+                {t('Wofür')}
+              </Label>
+              <ExpenseKindSelect
+                id="receipt-expense-kind"
+                value={state.expenseKind}
+                onChange={(expenseKind) => set({ expenseKind })}
+              />
+              {suggestedKind && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0 py-1"
+                  onClick={() => set({ expenseKind: suggestedKind })}
+                >
+                  {t('Wie beim letzten Beleg: {{kind}}', {
+                    kind: EXPENSE_KIND_LABELS[suggestedKind]
+                  })}
+                </Button>
+              )}
+            </div>
 
             {/* A trip's receipts count through their trip */}
             {!receipt?.tripId && (

@@ -25,6 +25,14 @@ const assigned = sql<number>`coalesce((SELECT sum("pa"."amount_cents") FROM "pay
 export const invoicePaidCents = sql<number>`coalesce((SELECT sum("pa"."amount_cents")
   FROM "payment_allocation" "pa" WHERE "pa"."invoice_id" = "invoice"."id"), 0)`
 
+/** The day a paid invoice was paid: its last bank booking, else when it was marked paid */
+export const invoicePaidOn = sql<string | null>`CASE WHEN "invoice"."status" = 'paid' THEN coalesce(
+  (SELECT max("bt"."booking_date") FROM "payment_allocation" "pa"
+    JOIN "bank_transaction" "bt" ON "bt"."id" = "pa"."transaction_id"
+    WHERE "pa"."invoice_id" = "invoice"."id"),
+  (SELECT max(date("sc"."created_at", 'localtime')) FROM "invoice_status_change" "sc"
+    WHERE "sc"."invoice_id" = "invoice"."id" AND "sc"."status" = 'paid')) END`
+
 /** What has been paid of a receipt (cents) */
 export const receiptPaidCents = sql<number>`coalesce((SELECT sum("pa"."amount_cents")
   FROM "payment_allocation" "pa" WHERE "pa"."receipt_id" = "receipt"."id"), 0)`

@@ -306,7 +306,8 @@ export class TripService {
         // It counts through its trip
         dealMemoId: null,
         tour: '',
-        kskCents: null
+        kskCents: null,
+        expenseKind: 'travel'
       },
       pdf,
       null

@@ -20,7 +20,8 @@ const fields: ReceiptFields = {
   inDatev: false,
   dealMemoId: null,
   tour: '',
-  kskCents: 95000
+  kskCents: 95000,
+  expenseKind: 'hospitality'
 }
 
 describe('receipt form', () => {
