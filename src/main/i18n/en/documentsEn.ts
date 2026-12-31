@@ -100,5 +100,15 @@ export const documentsEn: Record<string, string> = {
   Herausnehmen: 'Remove',
   'Seite {{n}} behalten': 'Keep page {{n}}',
   'Seite {{n}} herausnehmen': 'Remove page {{n}}',
-  'Mindestens eine Seite muss bleiben.': 'At least one page must stay.'
+  'Mindestens eine Seite muss bleiben.': 'At least one page must stay.',
+  'PDF bearbeiten': 'Edit PDF',
+  'PDF bearbeiten: Seiten drehen, herausnehmen, zusammenfügen':
+    'Edit PDF: rotate, remove, merge pages',
+  'Seiten drehen oder herausnehmen und mehrere PDFs zu einem zusammenfügen. Gespeichert wird eine neue Datei.':
+    'Rotate or remove pages and merge several PDFs into one. The result is saved as a new file.',
+  'PDFs auswählen': 'Choose PDFs',
+  'PDFs auswählen oder hierher ziehen': 'Choose PDFs or drop them here',
+  'Weiteres PDF': 'Another PDF',
+  '„{{name}}“ konnte nicht gelesen werden': '“{{name}}” could not be read',
+  'Das PDF konnte nicht gespeichert werden': 'The PDF could not be saved'
 }

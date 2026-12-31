@@ -4,6 +4,7 @@ import { HistoryNav } from '@/components/layout/history-nav'
 import { QuickCreateMenu } from '@/components/layout/quick-create-menu'
 import { SyncStatus } from '@/components/layout/sync-status'
 import { ImportMenu } from '@/components/layout/import-menu'
+import { PdfToolsButton } from '@/components/layout/pdf-tools-button'
 import { StaffAccessStatus } from '@/components/layout/staff-access-status'
 import { CompanyEnrichmentHost } from '@/components/company/CompanyEnrichmentHint'
 import { SidebarToggle } from '@/components/layout/sidebar-toggle'
@@ -136,10 +137,11 @@ export default function RootLayout() {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            {/* Most used first: search, import, the main action, then help apart */}
+            {/* Most used first: search, PDF tools, import, the main action, then help apart */}
             <StaffAccessStatus />
             <SyncStatus />
             <SearchButton />
+            <PdfToolsButton />
             <ImportMenu />
             <QuickCreateMenu />
             <div className="mx-1 h-6 w-px bg-border" aria-hidden />
