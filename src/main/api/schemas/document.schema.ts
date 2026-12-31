@@ -113,17 +113,25 @@ export const UpdateDocumentInput = z.object({
 
 export type UpdateDocumentInput = z.infer<typeof UpdateDocumentInput>
 
+const PdfPages = z
+  .array(
+    z.object({
+      index: z.number().int().min(0),
+      rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])
+    })
+  )
+  .min(1)
+
 /** The pages a PDF document keeps, in order, each with its added quarter turns */
 export const EditPdfPagesInput = z.object({
   id: z.number(),
-  pages: z
-    .array(
-      z.object({
-        index: z.number().int().min(0),
-        rotate: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])
-      })
-    )
-    .min(1)
+  pages: PdfPages
+})
+
+/** PDF files on this computer put one after the other; `pages` are places in the merged PDF */
+export const SavePdfInput = z.object({
+  paths: z.array(z.string().regex(/\.pdf$/i)).min(1),
+  pages: PdfPages
 })
 
 export type EditPdfPagesInput = z.infer<typeof EditPdfPagesInput>

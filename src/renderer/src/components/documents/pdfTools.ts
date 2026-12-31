@@ -23,6 +23,20 @@ export function pageEdits(
   return changed ? kept.map(({ index, rotate }) => ({ index, rotate })) : null
 }
 
+/** The pages of several files put one after the other, as places in the merged PDF */
+export function mergedPages(
+  files: EditorPage[][]
+): { index: number; rotate: EditorPage['rotate'] }[] {
+  let before = 0
+  return files.flatMap((pages) => {
+    const offset = before
+    before += pages.length
+    return pages
+      .filter((page) => !page.removed)
+      .map(({ index, rotate }) => ({ index: offset + index, rotate }))
+  })
+}
+
 /** The list with the entry at `from` moved one place up (-1) or down (+1) */
 export function moved<T>(list: T[], from: number, by: -1 | 1): T[] {
   const to = from + by

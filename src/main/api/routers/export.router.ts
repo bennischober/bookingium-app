@@ -2,14 +2,16 @@ import { initTRPC, TRPCError } from '@trpc/server'
 import { container } from 'tsyringe'
 import { z } from 'zod'
 import { app, BrowserWindow, dialog, shell } from 'electron'
-import { join } from 'path'
-import { mkdir, writeFile } from 'fs/promises'
+import { basename, join } from 'path'
+import { mkdir, readFile, writeFile } from 'fs/promises'
 import { ExportService } from '../../services/ExportService'
 import { ReportService } from '../../services/ReportService'
 import { requireAdmin } from '../access'
 import { YearReportInput } from '../schemas/report.schema'
 import { ContactListService, contactListCsv } from '../../services/ContactListService'
 import { ContactListSource } from '../schemas/contactList.schema'
+import { SavePdfInput } from '../schemas/document.schema'
+import { editPdfPages, mergePdfs } from '../../documents/pdfPages'
 import { EXPORT_LIST_LABELS, ExportListInput, type ExportResultDto } from '../schemas/export.schema'
 
 const t = initTRPC.create()
@@ -166,6 +168,25 @@ export const exportRouter = t.router({
       exportedFiles.add(filePath)
       return { canceled: false, filePath, rows: recipients.length }
     }),
+
+  /** Top bar "PDF": pages of PDFs on this computer as one new file; null when canceled */
+  savePdf: t.procedure.input(SavePdfInput).mutation(async ({ input }): Promise<string | null> => {
+    try {
+      const files = await Promise.all(input.paths.map((path) => readFile(path)))
+      const bytes = await editPdfPages(await mergePdfs(files), input.pages)
+      const name = basename(input.paths[0]).replace(/\.pdf$/i, '')
+      const filePath = await askSavePath(`${name} (bearbeitet).pdf`, 'PDF speichern', {
+        name: 'PDF-Datei',
+        extensions: ['pdf']
+      })
+      if (!filePath) return null
+      await writeFile(filePath, bytes)
+      exportedFiles.add(filePath)
+      return filePath
+    } catch (error) {
+      throw exportFailed(error)
+    }
+  }),
 
   /** Opens a file (or folder) exported in this session with its default app */
   openExport: t.procedure.input(z.string()).mutation(async ({ input }) => {
