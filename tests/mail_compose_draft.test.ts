@@ -293,10 +293,17 @@ describe('editAsNewCompose (#240)', () => {
 describe('fromSavedDraft', () => {
   it('reopens a saved draft with its formatting, not as plain text', () => {
     const state = fromSavedDraft({
-      id: 1, uid: 3, to: [], cc: [], bcc: [], subject: 'Angebot',
+      id: 1,
+      uid: 3,
+      to: [],
+      cc: [],
+      bcc: [],
+      subject: 'Angebot',
       bodyText: 'Hallo\nPunkt',
       bodyHtml: '<div dir="auto"><p><b>Hallo</b></p><ul><li>Punkt</li></ul></div>',
-      inReplyTo: null, references: [], attachments: []
+      inReplyTo: null,
+      references: [],
+      attachments: []
     })
     expect(toEditorHtml(state.bodyText, state.bodyHtml)).toBe(
       '<div><p><b>Hallo</b></p><ul><li>Punkt</li></ul></div>'
