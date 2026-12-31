@@ -314,6 +314,44 @@ describe('two computers', { timeout: 60_000 }, () => {
     b2.sqlite.close()
   })
 
+  it('keeps which company belongs to which when a computer joins', async () => {
+    const a = openComputer('buero')
+    const b = openComputer('laptop')
+    company(a, 'Muster Holding')
+    company(a, 'Doppelt GmbH')
+    const setParent = (id: number, parent: number) =>
+      b.sqlite.prepare('UPDATE company SET parent_company_id = ? WHERE id = ?').run(parent, id)
+    // the branch comes before its parent, which the group already has
+    const branch = company(b, 'Muster Nord')
+    setParent(branch, company(b, 'Muster Holding'))
+    // both are new to the group
+    const newBranch = company(b, 'Beispiel Süd')
+    setParent(newBranch, company(b, 'Beispiel AG'))
+    // both become the group's one company, which must not belong to itself
+    const double = company(b, 'Doppelt GmbH')
+    setParent(double, company(b, 'Doppelt GmbH'))
+    // same id and same creation second would count as the same row from a common past
+    b.sqlite.prepare("UPDATE company SET created_at = '2026-10-01 10:00:00'").run()
+
+    await setUp(a)
+    const b2 = await join_(b)
+    await sync(b2, a)
+
+    for (const c of [a, b2]) {
+      expect(
+        c.sqlite
+          .prepare(
+            `SELECT c.name, p.name AS parent FROM company c
+             JOIN company p ON p.id = c.parent_company_id ORDER BY c.name`
+          )
+          .all()
+      ).toEqual([
+        { name: 'Beispiel Süd', parent: 'Beispiel AG' },
+        { name: 'Muster Nord', parent: 'Muster Holding' }
+      ])
+    }
+  })
+
   it('merges concurrent edits per field; the newer edit of the same field wins', async () => {
     const a = openComputer('a')
     const b = openComputer('b')

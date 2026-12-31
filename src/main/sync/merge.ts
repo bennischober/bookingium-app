@@ -399,7 +399,8 @@ class Merger {
       this.buildIndex(table)
       const key = keyColumn(table)
       for (const row of this.localRows(table)) this.mergeRow(table, key, row)
-      if (table === 'invoice') this.fixSelfReferences(table, 'cancels_invoice_id')
+      for (const fk of this.schema.foreignKeysOf(table))
+        if (fk.table === table) this.fixSelfReferences(table, fk.from)
     }
   }
 
@@ -654,7 +655,8 @@ class Merger {
     for (const row of rows) {
       const id = this.mapped(table, row.id)
       const ref = this.mapped(table, row.ref)
-      if (id === undefined || ref === undefined) continue
+      // two local rows can become one here, which must not point at itself
+      if (id === undefined || ref === undefined || id === ref) continue
       this.db
         .prepare(
           `UPDATE main.${q(table)} SET ${q(column)} = ? WHERE id = ? AND ${q(column)} IS NULL`
