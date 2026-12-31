@@ -63,7 +63,7 @@ test('keeps the signature of a person', async () => {
 
   await page.getByRole('link', { name: 'Personen' }).first().click()
   await page.locator('tbody tr').first().click()
-  const edit = () => page.getByRole('button', { name: 'Bearbeiten' }).first().click()
+  const edit = () => page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click()
   await edit()
   const sheet = page.getByRole('dialog', { name: 'Person bearbeiten' })
   await sheet.locator('input[type="file"]').setInputFiles(file)
@@ -130,7 +130,7 @@ test('lets a person of the company sign its contracts', async () => {
   // The same image is now the person's
   await page.getByRole('link', { name: 'Personen' }).first().click()
   await page.locator('tbody tr', { hasText: 'Manager' }).first().click()
-  await page.getByRole('button', { name: 'Bearbeiten' }).first().click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).first().click()
   const person = page.getByRole('dialog', { name: 'Person bearbeiten' })
   await expect(person.getByAltText('Unterschrift')).toBeVisible()
   await page.keyboard.press('Escape')

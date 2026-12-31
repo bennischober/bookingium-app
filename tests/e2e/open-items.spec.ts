@@ -20,10 +20,10 @@ const OPEN = 'Vertrag am 02.11.2026 verschickt, noch nicht unterschrieben zurüc
 async function editFinancials(fill: (page: AppHandle['page']) => Promise<void>) {
   const { page } = h
   await page.getByRole('tab', { name: 'Geld' }).click()
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await fill(page)
   await page.getByRole('button', { name: 'Alles speichern' }).click()
-  await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
 }
 
 test('a contract sent but not back is open until it is back signed', async () => {

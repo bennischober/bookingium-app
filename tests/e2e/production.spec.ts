@@ -118,7 +118,7 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
   await shot('acts')
 
   await page.getByRole('tab', { name: 'Pflichten' }).click()
-  await expect(page.getByText('GEMA: Event anmelden')).toBeVisible()
+  await expect(page.getByText('GEMA: Event anmelden').first()).toBeVisible()
   await page.getByLabel('Neue Aufgabe').fill('Bauzaun bestellen')
   await page.getByRole('button', { name: 'Hinzufügen' }).click()
   await expect(page.getByText('Bauzaun bestellen')).toBeVisible()
@@ -150,7 +150,7 @@ test('own event: create, timetable, acts, passes, shifts, tickets, duties, budge
   await expect(page.getByRole('cell', { name: '640' })).toBeVisible()
   await shot('tickets')
 
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await page.getByLabel('Kapazität (optional)').fill('1200')
   await page.getByRole('button', { name: 'Speichern', exact: true }).click()
   await expect(page.getByText('/ 1.200')).toBeVisible()

@@ -163,7 +163,7 @@ test('a tab that does not exist is dropped, and leaving an event being edited as
   await page.getByRole('tab', { name: 'Events' }).click()
   await page.getByRole('table', { name: 'Events der Band' }).getByText(EVENT).click()
   await expect(page.getByRole('heading', { name: EVENT })).toBeVisible()
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await expect(page.getByText('Bearbeitungsmodus – Änderungen in allen Tabs')).toBeVisible()
 
   // Switching tabs keeps the edit; leaving the event asks first

@@ -38,10 +38,10 @@ test('a past show looks lighter in the event list, with its city', async () => {
   const { page } = h
   // Move one show into the past
   await openEvent(PAST)
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await page.getByLabel('Datum', { exact: true }).fill('2026-10-01')
   await page.getByRole('button', { name: 'Alles speichern' }).click()
-  await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Events' }).first().click()
   await expect(page.getByRole('columnheader', { name: 'Ort' })).toBeVisible()
@@ -57,10 +57,10 @@ test('a contract ticked "extern erledigt" is no open point any more', async () =
   const { page } = h
   await openEvent(EVENT)
   await page.getByRole('tab', { name: 'Geld' }).click()
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await page.getByLabel('Vertrag verschickt am').fill('2026-11-02')
   await page.getByRole('button', { name: 'Alles speichern' }).click()
-  await expect(page.getByRole('button', { name: 'Bearbeiten' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bearbeiten', exact: true })).toBeVisible()
 
   const eventItems = page.getByRole('region', { name: 'Offene Punkte des Events' })
   await expect(eventItems.getByRole('link', { name: OPEN })).toBeVisible()
