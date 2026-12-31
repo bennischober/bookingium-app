@@ -585,7 +585,15 @@ export class WriteEngine {
     const client = await this.writeClient()
     try {
       const pf = await this.preflight(op, client)
-      if (!pf.ok) return pf.result
+      if (!pf.ok) {
+        // Gone from Trash already (emptied on the phone, or by the provider): that is what the
+        // user asked for, not a rejected change. UIDVALIDITY was checked, so the UID is final.
+        if (pf.result.outcome === 'conflict' && /vanished/.test(pf.result.reason)) {
+          if (op.message_key) this.removeLocally(op.message_key)
+          return { outcome: 'noop', reason: 'already gone from Trash' }
+        }
+        return pf.result
+      }
       const caps = [...(client as unknown as { capabilities: Set<string> }).capabilities].map(
         (c) => (Array.isArray(c) ? c[0] : c)
       )
