@@ -35,6 +35,7 @@ import { mailEn } from './en/mailEn'
 import { mapEn } from './en/mapEn'
 import { membersSheetEn } from './en/membersSheetEn'
 import { openItemsEn } from './en/openItemsEn'
+import { timelineEn } from './en/timelineEn'
 import { pagesEn } from './en/pagesEn'
 import { personEn } from './en/personEn'
 import { printEn } from './en/printEn'
@@ -42,6 +43,7 @@ import { quickCreateEn } from './en/quickCreateEn'
 import { receiptsEn } from './en/receiptsEn'
 import { bankStatementsEn } from './en/bankStatementsEn'
 import { releaseEn } from './en/releaseEn'
+import { reportEn } from './en/reportEn'
 import { showFolderEn } from './en/showFolderEn'
 import { settingsEn } from './en/settingsEn'
 import { settlementEn } from './en/settlementEn'
@@ -165,6 +167,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...mapEn,
   ...membersSheetEn,
   ...openItemsEn,
+  ...timelineEn,
   ...pagesEn,
   ...personEn,
   ...printEn,
@@ -172,6 +175,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...receiptsEn,
   ...bankStatementsEn,
   ...releaseEn,
+  ...reportEn,
   ...showFolderEn,
   ...settingsEn,
   ...settlementEn,

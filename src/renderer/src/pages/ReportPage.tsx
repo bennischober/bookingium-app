@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react'
 import { trpcReact } from '@/lib/trpc'
 import { formatShortDate } from '@/lib/utils'
+import { FinanceView } from '@/components/report/FinanceView'
 import { KskList } from '@/components/report/KskList'
 import { ListPageHeader } from '@/components/ListPageHeader'
 import {
@@ -12,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatMoney } from '../../../main/invoice/money'
 import type { YearReportDto } from '../../../main/api/schemas/report.schema'
 import { t, uiLocale } from '../../../main/i18n/translate'
@@ -312,7 +314,7 @@ function PaidBar({ paid, invoiced }: { paid: number; invoiced: number }) {
   )
 }
 
-/** Auswertung: what a year brought, per band and month, and what is still to be paid */
+/** Auswertung: income and expenses, what a year brought per band and month, and the KSK list */
 export default function ReportPage() {
   const thisYear = new Date().getFullYear()
   const [year, setYear] = useState(thisYear)
@@ -325,9 +327,7 @@ export default function ReportPage() {
     <div className="w-full space-y-8 p-6">
       <ListPageHeader
         title={t('Auswertung')}
-        description={t(
-          'Shows, Gagen und Rechnungen eines Jahres, je Band und Monat. Gagen zählen, sobald die Show bestätigt ist. Beträge netto in Euro.'
-        )}
+        description={t('Was reinkommt, wofür Geld rausgeht und was sich lohnt.')}
       >
         <Select value={String(year)} onValueChange={(value) => setYear(Number(value))}>
           <SelectTrigger className="w-32" aria-label={t('Jahr')}>
@@ -343,127 +343,148 @@ export default function ReportPage() {
         </Select>
       </ListPageHeader>
 
-      {report.isError && <p className="text-destructive">{report.error.message}</p>}
+      <Tabs defaultValue="finance">
+        <TabsList>
+          <TabsTrigger value="finance">{t('Einnahmen & Ausgaben')}</TabsTrigger>
+          <TabsTrigger value="shows">{t('Shows & Rechnungen')}</TabsTrigger>
+          <TabsTrigger value="ksk">KSK</TabsTrigger>
+        </TabsList>
+        <TabsContent value="finance" className="mt-4">
+          <FinanceView year={year} />
+        </TabsContent>
+        <TabsContent value="shows" className="mt-4 space-y-8">
+          {report.isError && <p className="text-destructive">{report.error.message}</p>}
+          {data && (
+            <>
+              <Section
+                title={t('Shows & Gagen')}
+                description={t(
+                  'Gagen zählen, sobald die Show bestätigt ist. Beträge netto in Euro.'
+                )}
+              >
+                <div className="grid gap-4 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+                    <StatTile
+                      label={t('Shows')}
+                      value={data.shows.toLocaleString(uiLocale())}
+                      note={t('davon {{count}} bestätigt', { count: data.confirmed })}
+                    />
+                    <StatTile
+                      label={t('Gagen (netto)')}
+                      value={euro(data.fees)}
+                      note={
+                        [
+                          data.confirmed > 0 &&
+                            t('Ø {{fee}} pro Show', { fee: euro(data.fees / data.confirmed) }),
+                          data.pendingFees > 0 &&
+                            t('zzgl. {{fee}} unbestätigt', { fee: euro(data.pendingFees) })
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || undefined
+                      }
+                    />
+                  </div>
+                  <div className="lg:col-span-2">
+                    <MonthChart months={data.months} year={year} />
+                  </div>
+                </div>
+              </Section>
 
-      {data && (
-        <>
-          <Section title={t('Shows & Gagen')}>
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
-                <StatTile
-                  label={t('Shows')}
-                  value={data.shows.toLocaleString(uiLocale())}
-                  note={t('davon {{count}} bestätigt', { count: data.confirmed })}
-                />
-                <StatTile
-                  label={t('Gagen (netto)')}
-                  value={euro(data.fees)}
-                  note={
-                    [
-                      data.confirmed > 0 &&
-                        t('Ø {{fee}} pro Show', { fee: euro(data.fees / data.confirmed) }),
-                      data.pendingFees > 0 &&
-                        t('zzgl. {{fee}} unbestätigt', { fee: euro(data.pendingFees) })
-                    ]
-                      .filter(Boolean)
-                      .join(' · ') || undefined
-                  }
-                />
-              </div>
-              <div className="lg:col-span-2">
-                <MonthChart months={data.months} year={year} />
-              </div>
-            </div>
-          </Section>
+              <Section
+                title={t('Rechnungen & Zahlungen')}
+                description={t(
+                  'Bezahlt zählt auch Teilzahlungen, die im Kontoauszug einer Rechnung zugeordnet sind.'
+                )}
+              >
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <PaymentSplit data={data} />
+                  <OpenInvoices invoices={data.openInvoices} />
+                </div>
+              </Section>
 
-          <Section
-            title={t('Rechnungen & Zahlungen')}
-            description={t(
-              'Bezahlt zählt auch Teilzahlungen, die im Kontoauszug einer Rechnung zugeordnet sind.'
-            )}
-          >
-            <div className="grid gap-4 lg:grid-cols-2">
-              <PaymentSplit data={data} />
-              <OpenInvoices invoices={data.openInvoices} />
-            </div>
-          </Section>
-
-          <Section title={t('Je Band')}>
-            <div className="overflow-hidden rounded-lg border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-left">
-                  <tr>
-                    <th className="px-4 py-2 font-medium">{t('Band')}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('Shows')}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('Gagen (netto)')}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('Abgerechnet (netto)')}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('Bezahlt')}</th>
-                    <th className="px-4 py-2 text-right font-medium">{t('Offen')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.bands.map((row) => (
-                    <tr key={row.bandId ?? 'none'} className="border-t">
-                      <td className="px-4 py-2">
-                        {row.bandId === null ? (
-                          <span className="text-muted-foreground">{t('Ohne Band')}</span>
-                        ) : (
-                          <Link
-                            to="/band/$bandId"
-                            params={{ bandId: String(row.bandId) }}
-                            className="font-medium hover:underline"
+              <Section title={t('Je Band')}>
+                <div className="overflow-hidden rounded-lg border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/50 text-left">
+                      <tr>
+                        <th className="px-4 py-2 font-medium">{t('Band')}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t('Shows')}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t('Gagen (netto)')}</th>
+                        <th className="px-4 py-2 text-right font-medium">
+                          {t('Abgerechnet (netto)')}
+                        </th>
+                        <th className="px-4 py-2 text-right font-medium">{t('Bezahlt')}</th>
+                        <th className="px-4 py-2 text-right font-medium">{t('Offen')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.bands.map((row) => (
+                        <tr key={row.bandId ?? 'none'} className="border-t">
+                          <td className="px-4 py-2">
+                            {row.bandId === null ? (
+                              <span className="text-muted-foreground">{t('Ohne Band')}</span>
+                            ) : (
+                              <Link
+                                to="/band/$bandId"
+                                params={{ bandId: String(row.bandId) }}
+                                className="font-medium hover:underline"
+                              >
+                                {row.bandName}
+                              </Link>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-right tabular-nums">
+                            {row.shows}
+                            {row.confirmed !== row.shows && (
+                              <span className="text-muted-foreground"> ({row.confirmed})</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-right tabular-nums">
+                            {euro(row.fees)}
+                            {row.pendingFees > 0 && (
+                              <span className="block text-xs text-muted-foreground">
+                                {t('zzgl. {{fee}} unbestätigt', { fee: euro(row.pendingFees) })}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2 text-right tabular-nums">
+                            {euro(row.invoiced)}
+                          </td>
+                          <td className="px-4 py-2 tabular-nums">
+                            <div className="flex items-center justify-end gap-2">
+                              <PaidBar paid={row.paid} invoiced={row.invoiced} />
+                              {euro(row.paid)}
+                            </div>
+                          </td>
+                          <td
+                            className={`px-4 py-2 text-right tabular-nums ${
+                              row.open > 0 ? 'font-medium' : 'text-muted-foreground'
+                            }`}
                           >
-                            {row.bandName}
-                          </Link>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">
-                        {row.shows}
-                        {row.confirmed !== row.shows && (
-                          <span className="text-muted-foreground"> ({row.confirmed})</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">
-                        {euro(row.fees)}
-                        {row.pendingFees > 0 && (
-                          <span className="block text-xs text-muted-foreground">
-                            {t('zzgl. {{fee}} unbestätigt', { fee: euro(row.pendingFees) })}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{euro(row.invoiced)}</td>
-                      <td className="px-4 py-2 tabular-nums">
-                        <div className="flex items-center justify-end gap-2">
-                          <PaidBar paid={row.paid} invoiced={row.invoiced} />
-                          {euro(row.paid)}
-                        </div>
-                      </td>
-                      <td
-                        className={`px-4 py-2 text-right tabular-nums ${
-                          row.open > 0 ? 'font-medium' : 'text-muted-foreground'
-                        }`}
-                      >
-                        {euro(row.open)}
-                      </td>
-                    </tr>
-                  ))}
-                  {data.bands.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                        {t('In diesem Jahr gibt es noch keine Shows und Rechnungen.')}
-                      </td>
-                    </tr>
+                            {euro(row.open)}
+                          </td>
+                        </tr>
+                      ))}
+                      {data.bands.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                            {t('In diesem Jahr gibt es noch keine Shows und Rechnungen.')}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                  {data.bands.some((row) => row.confirmed !== row.shows) && (
+                    <p className="border-t px-4 py-2 text-xs text-muted-foreground">
+                      {t('In Klammern: davon bestätigt.')}
+                    </p>
                   )}
-                </tbody>
-              </table>
-              {data.bands.some((row) => row.confirmed !== row.shows) && (
-                <p className="border-t px-4 py-2 text-xs text-muted-foreground">
-                  {t('In Klammern: davon bestätigt.')}
-                </p>
-              )}
-            </div>
-          </Section>
-
+                </div>
+              </Section>
+            </>
+          )}
+        </TabsContent>
+        <TabsContent value="ksk" className="mt-4">
           <Section
             title={t('Künstlersozialkasse (KSK)')}
             description={t(
@@ -472,8 +493,8 @@ export default function ReportPage() {
           >
             <KskList year={year} />
           </Section>
-        </>
-      )}
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

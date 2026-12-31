@@ -5,7 +5,12 @@ import { schema } from '../db/schema'
 import { notArchived } from '../repositories/archiveFilter'
 import { fromCents } from '../einvoice/amounts'
 import { SettingsService } from './SettingsService'
-import type { OpenItemDto } from '../api/schemas/open_items.schema'
+import {
+  ADVANCING_DAYS,
+  HOME_COUNTRY,
+  PAPERS_DAYS,
+  type OpenItemDto
+} from '../api/schemas/open_items.schema'
 
 /** The local calendar day as 2026-10-21 */
 export function localIsoDate(date: Date = new Date()): string {
@@ -34,13 +39,6 @@ const ORDER: Record<OpenItemDto['kind'], number> = {
 
 /** An option shows as an open point this many days before it runs out */
 export const OPTION_WARN_DAYS = 3
-
-/** #235: advancing is due this many days before a show */
-export const ADVANCING_DAYS = 21
-/** Papers for a show abroad (A1, visa, carnet) are due this many days before it */
-export const PAPERS_DAYS = 42
-/** shortcut: "abroad" means outside Germany; read the own company's country if agencies abroad use the app */
-const HOME_COUNTRY = 'DE'
 
 /** #235: a quota's sales report is old after this many days */
 export const TICKET_REPORT_DAYS = 14
@@ -83,6 +81,78 @@ function showBilled(statuses: string): SQL {
 @injectable()
 export class OpenItemsService {
   constructor(@inject(SettingsService) private settings: SettingsService) {}
+
+  /**
+   * What is still to do for a show, on the day it is due (the calendar): advancing
+   * ADVANCING_DAYS before the show, unpaid deposits, and options running out
+   */
+  deadlinesBetween(from: string, to: string, today: string = localIsoDate()) {
+    const memo = schema.deal_memo
+    const deposit = schema.deal_memo_deposit
+    const working = and(notArchived(), isNull(memo.production_id))
+    const notTicked = (step: 'advancing' | 'deposit') =>
+      sql`not exists (select 1 from ${schema.event_step_done} where ${schema.event_step_done.deal_memo_id} = ${memo.id} and ${schema.event_step_done.step} = ${step})`
+    const base = {
+      eventId: memo.id,
+      eventName: memo.name,
+      bandId: memo.band_id,
+      tour: memo.tour
+    }
+    const advancing = db
+      .select({ ...base, eventDate: memo.date })
+      .from(memo)
+      .leftJoin(schema.event_advancing, eq(schema.event_advancing.deal_memo_id, memo.id))
+      .where(
+        and(
+          working,
+          eq(memo.status, 'confirmed'),
+          gte(memo.date, today),
+          gte(memo.date, addDays(from, ADVANCING_DAYS)),
+          lte(memo.date, addDays(to, ADVANCING_DAYS)),
+          sql`coalesce(${schema.event_advancing.status}, 'open') <> 'done'`,
+          notTicked('advancing')
+        )
+      )
+      .all()
+    const deposits = db
+      .select({ ...base, id: deposit.id, date: sql<string>`${deposit.due_date}` })
+      .from(deposit)
+      .innerJoin(memo, eq(deposit.deal_memo_id, memo.id))
+      .where(
+        and(
+          working,
+          ne(memo.status, 'cancelled'),
+          isNull(deposit.paid_at),
+          gte(deposit.due_date, from),
+          lte(deposit.due_date, to),
+          not(showBilled("'paid'")),
+          notTicked('deposit')
+        )
+      )
+      .all()
+    const options = db
+      .select({ ...base, date: sql<string>`${memo.option_until}` })
+      .from(memo)
+      .where(
+        and(
+          working,
+          eq(memo.status, 'pending'),
+          gte(memo.option_until, from),
+          lte(memo.option_until, to)
+        )
+      )
+      .all()
+    return [
+      ...advancing.map(({ eventDate, ...row }) => ({
+        ...row,
+        kind: 'advancing' as const,
+        id: row.eventId,
+        date: addDays(eventDate, -ADVANCING_DAYS)
+      })),
+      ...deposits.map((row) => ({ ...row, kind: 'deposit' as const })),
+      ...options.map((row) => ({ ...row, kind: 'option' as const, id: row.eventId }))
+    ]
+  }
 
   async list(eventId?: number, today: string = localIsoDate()): Promise<OpenItemDto[]> {
     const memo = schema.deal_memo

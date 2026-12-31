@@ -18,6 +18,8 @@ import {
   RECEIPT_FILE_TYPES,
   ReceiptListInput,
   ReceiptSource,
+  SetExpenseKindInput,
+  SuggestExpenseKindInput,
   UpdateReceiptInput
 } from '../schemas/receipt.schema'
 import { DATEV_CATEGORY_LABELS } from '../schemas/datev.schema'
@@ -102,6 +104,17 @@ export const receiptRouter = t.router({
     service.update(input)
     return ReceiptMapper.toDto(requireReceipt(input.id))
   }),
+
+  /** "Wofür" straight from the list */
+  setExpenseKind: t.procedure.input(SetExpenseKindInput).mutation(({ input }) => {
+    requireReceipt(input.id)
+    service.setExpenseKind(input.id, input.expenseKind)
+  }),
+
+  /** What the supplier's last receipt was for, '' when unknown */
+  suggestExpenseKind: t.procedure
+    .input(SuggestExpenseKindInput)
+    .query(({ input }) => service.suggestKind(input.supplierCompanyId, input.supplierName)),
 
   /** The file goes to the OS trash (recoverable), then the record */
   delete: t.procedure.input(IdInput).mutation(async ({ input }) => {

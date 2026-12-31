@@ -1,5 +1,5 @@
 import { injectable } from 'tsyringe'
-import { and, asc, eq, exists, inArray, like, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, between, eq, exists, inArray, like, or, sql, type SQL } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
 import { sqlTimestamp } from '../db/timestamps'
@@ -203,6 +203,22 @@ function nextPosition(tx: Tx, table: 'release_track' | 'release_product', releas
 
 @injectable()
 export class ReleaseRepository {
+  /** Releases with their release or a pre-order date from `from` to `to`, for the calendar */
+  datedBetween(from: string, to: string) {
+    return db
+      .select()
+      .from(r)
+      .where(
+        or(
+          between(r.release_date, from, to),
+          between(r.preorder_d2c_date, from, to),
+          between(r.preorder_retail_date, from, to),
+          between(r.preorder_digital_date, from, to)
+        )
+      )
+      .all()
+  }
+
   async getAllPaginated(pagination: PaginationInput) {
     const { page, pageSize, offset } = listPage(pagination)
     const where = pagination.search ? searchCondition(pagination.search) : undefined

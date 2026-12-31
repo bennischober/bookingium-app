@@ -5,6 +5,7 @@ import { mailApi } from '@/lib/mailApi'
 import { confirmAction } from '@/lib/confirm'
 import { hide, unhide, visible } from '@/components/mail/optimistic'
 import { archivedCount, uncoveredIds } from '@/components/mail/archiveActions'
+import { attentionHint } from '@/components/mail/opJournal'
 import { PAGE_SIZE } from '@/components/mail/paging'
 import {
   EMPTY_SELECTION,
@@ -201,12 +202,13 @@ export function useMessageActions({
       unhideMails(ids)
       const reason = notDone.some((op) => op.state === 'pending')
         ? t('Der Server war nicht erreichbar; es wird beim nächsten Start erneut versucht.')
-        : (notDone.find((op) => op.error)?.error ?? undefined)
+        : attentionHint(notDone[0], 'rejected')
       toast.error(texts.failed, {
         description:
           ids.length > 1
             ? t('{{length}} von {{length2}} E-Mails wurden nicht verschoben.{{value}}', {
-                length: notDone.length,
+                // mails, not ops: one op can hold a whole group
+                length: stillHidden.length,
                 length2: ids.length,
                 value: reason ? ` ${reason}` : ''
               })

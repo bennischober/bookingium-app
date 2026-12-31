@@ -313,7 +313,7 @@ describe('batch move in one UID MOVE (B4)', () => {
     expect(rows.every((r) => r.folder_id === INBOX.id)).toBe(true)
   })
 
-  it('refuses when one mail of the group vanished from the server', async () => {
+  it('moves the rest when one mail of the group vanished from the server', async () => {
     const { store, dir } = openStore()
     seedFolders(store)
     const mails = Array.from({ length: 3 }, (_, i) => seedMessage(store, dir, i + 1))
@@ -327,9 +327,12 @@ describe('batch move in one UID MOVE (B4)', () => {
       client.known.set(m.uid, { size: 30, internalDate: new Date('2026-01-01T09:00:00.000Z') })
 
     const result = await run(engineWith(store, client), op)
-    expect(result.outcome).toBe('conflict')
-    expect(result.reason).toMatch(/vanished/)
-    expect(calls.filter((c) => c.method === 'messageMove')).toHaveLength(0)
+    expect(result.outcome).toBe('done')
+    expect(calls.filter((c) => c.method === 'messageMove').map((c) => c.args[0])).toEqual(['1,2'])
+    const payload = JSON.parse(store.journalGet(op.id)!.payload || '{}') as {
+      members: { uid: number }[]
+    }
+    expect(payload.members.map((m) => m.uid)).toEqual([1, 2])
   })
 
   it('finds a crashed batch at the target by Message-ID and updates the rows', async () => {

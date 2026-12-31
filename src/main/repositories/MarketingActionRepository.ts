@@ -1,5 +1,5 @@
 import { injectable } from 'tsyringe'
-import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, between, desc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { db } from '../db'
 import { schema } from '../db/schema'
 import type { MarketingActionFields, MarketingActionScope } from '../api/schemas/marketing.schema'
@@ -46,6 +46,29 @@ export class MarketingActionRepository {
       .orderBy(
         desc(sql`coalesce(${action.start_date}, ${schema.deal_memo.date}, ${action.created_at})`),
         desc(action.id)
+      )
+      .all()
+  }
+
+  /** Measures that start or end from `from` to `to`, for the calendar */
+  datedBetween(from: string, to: string) {
+    return db
+      .select({
+        id: action.id,
+        title: action.title,
+        band_id: action.band_id,
+        bandName: schema.band.name,
+        tour: action.tour,
+        start_date: action.start_date,
+        end_date: action.end_date
+      })
+      .from(action)
+      .innerJoin(schema.band, eq(schema.band.id, action.band_id))
+      .where(
+        and(
+          ne(action.status, 'cancelled'),
+          or(between(action.start_date, from, to), between(action.end_date, from, to))
+        )
       )
       .all()
   }

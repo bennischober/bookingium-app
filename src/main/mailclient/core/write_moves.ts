@@ -168,8 +168,9 @@ export class WriteMoves {
    *
    * The op's payload holds `members: [{ uid, messageKey, messageId }]`; the group is
    * capped at 500 UIDs by the caller. The per-mail preflight is a single FETCH over the
-   * set: a UID that is gone or whose identity does not match makes the whole op a
-   * conflict - a partial move would leave the caller unable to reason about the rest.
+   * set: a UID whose identity does not match makes the whole op a conflict. A UID that is
+   * gone (deleted on the phone meanwhile) is left out and the rest moves; the resync after
+   * the op removes its row.
    *
    * Crash safety: the UID MOVE either happened or it did not. After a crash the resume
    * finds the members at the TARGET by Message-ID (`resumeBatchMoved`), never by
@@ -185,7 +186,7 @@ export class WriteMoves {
       members?: BatchMember[]
       movedTo?: BatchMoved[]
     }
-    const members = payload.members ?? []
+    let members = payload.members ?? []
     if (members.length === 0) return { outcome: 'conflict', reason: 'batch move without members' }
     // A previous attempt recorded its result: finish locally, never move twice
     if (payload.movedTo?.length) {
@@ -204,6 +205,11 @@ export class WriteMoves {
           if (resumed) return { outcome: 'done', detail: 'resumed after crash (found at destination)' }
         }
         return pf.result
+      }
+      if (pf.present.length < members.length) {
+        members = pf.present
+        // before the move: a resume after a crash must look only for the mails that moved
+        this.store.journalUpdate(op.id, { payload: { ...this.payloadOf(op), members } })
       }
 
       const caps = [...(client as unknown as { capabilities: Set<string> }).capabilities].map((c) =>
@@ -249,12 +255,12 @@ export class WriteMoves {
     }
   }
 
-  /** One FETCH for the whole set: every UID must exist and match the local row */
+  /** One FETCH for the whole set: `present` are the members the server still has, all matching */
   private async preflightBatch(
     op: JournalRow,
     client: ImapFlow,
     members: BatchMember[]
-  ): Promise<{ ok: true } | { ok: false; result: OpResult; allGone?: boolean }> {
+  ): Promise<{ ok: true; present: BatchMember[] } | { ok: false; result: OpResult; allGone?: boolean }> {
     if (!op.folder_path) return { ok: false, result: { outcome: 'conflict', reason: 'op has no folder' } }
     let mb
     try {
@@ -273,12 +279,12 @@ export class WriteMoves {
     }
     const wanted = new Map(members.map((m) => [m.uid, m]))
     const fetched = client.fetch(members.map((m) => m.uid).join(','), { uid: true, size: true, internalDate: true }, { uid: true })
-    let seen = 0
+    const seen = new Set<number>()
     let mismatch = false
     for await (const m of fetched) {
       const member = wanted.get(m.uid)
       if (!member) continue
-      seen++
+      seen.add(m.uid)
       const local = this.store.db
         .prepare('SELECT size_bytes, internal_date FROM messages WHERE message_key = ?')
         .get(member.messageKey) as { size_bytes: number; internal_date: string } | undefined
@@ -292,11 +298,13 @@ export class WriteMoves {
         if (Math.abs(a - b) > 2000) mismatch = true
       }
     }
-    if (seen !== members.length) {
+    // An earlier attempt got as far as the move (it recorded the UIDNEXT): a missing UID may be
+    // one it moved, so only a first attempt may leave missing mails out
+    if (seen.size === 0 || (seen.size < members.length && this.recordedUidNext(op) !== null)) {
       return {
         ok: false,
-        allGone: seen === 0,
-        result: { outcome: 'conflict', reason: `batch move: ${members.length - seen} of ${members.length} mails vanished (uid not in server view)` }
+        allGone: seen.size === 0,
+        result: { outcome: 'conflict', reason: `batch move: ${members.length - seen.size} of ${members.length} mails vanished (uid not in server view)` }
       }
     }
     if (mismatch) {
@@ -305,7 +313,7 @@ export class WriteMoves {
         result: { outcome: 'conflict', reason: 'batch move: identity mismatch (same uid, different message?)' }
       }
     }
-    return { ok: true }
+    return { ok: true, present: members.filter((m) => seen.has(m.uid)) }
   }
 
   /** Crash between MOVE and the journal update: are the members at the target by Message-ID? */

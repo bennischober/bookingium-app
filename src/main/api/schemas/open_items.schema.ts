@@ -1,5 +1,12 @@
 import { z } from 'zod'
 
+/** #235: advancing is due this many days before a show */
+export const ADVANCING_DAYS = 21
+/** Papers for a show abroad (A1, visa, carnet) are due this many days before it */
+export const PAPERS_DAYS = 42
+/** shortcut: "abroad" means outside Germany; read the own company's country if agencies abroad use the app */
+export const HOME_COUNTRY = 'DE'
+
 /**
  * #201: what an open point is about. Each one is resolved on one tab of its event:
  * contract and deposit in Finanzen, invoice there too, hotel in Tagesablauf.

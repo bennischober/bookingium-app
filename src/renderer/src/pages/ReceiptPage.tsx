@@ -29,10 +29,13 @@ import {
 } from '@/components/ui/select'
 import { droppedFilePaths } from '@/components/documents/documentFiles'
 import { ReceiptDialog } from '@/components/receipts/ReceiptDialog'
+import { ExpenseKindSelect } from '@/components/receipts/ExpenseKindSelect'
 import { PaymentBadge } from '@/components/PaymentBadge'
 import { DatevStateBadge } from '@/components/DatevStateBadge'
 import { fromCents } from '../../../main/einvoice/amounts'
 import {
+  EXPENSE_KIND_LABELS,
+  ExpenseKind,
   RECEIPT_CATEGORIES,
   RECEIPT_CATEGORY_LABELS,
   type ReceiptCategory,
@@ -42,6 +45,7 @@ import {
 import { t } from '../../../main/i18n/translate'
 
 const ALL = 'all'
+const NO_KIND = 'none'
 
 /** #225: received documents (Belege) and their hand-over to DATEV */
 export default function ReceiptPage() {
@@ -52,6 +56,7 @@ export default function ReceiptPage() {
   })
   const [search, setSearch] = useListSearch('receipts')
   const [category, setCategory] = useState<ReceiptCategory | typeof ALL>(ALL)
+  const [kind, setKind] = useState<ExpenseKind | typeof ALL | typeof NO_KIND>(ALL)
   const [notSent, setNotSent] = useState(false)
   const [month, setMonth] = useState('')
   // Dropped or picked files, taken one after another
@@ -66,6 +71,7 @@ export default function ReceiptPage() {
       pageSize: LIST_CHUNK_SIZE,
       search: search || undefined,
       category: category === ALL ? undefined : category,
+      expenseKind: kind === ALL ? undefined : kind === NO_KIND ? '' : kind,
       notSent: notSent || undefined,
       month: month || undefined,
       ...sortInput
@@ -81,6 +87,10 @@ export default function ReceiptPage() {
       toast.success(t('Beleg gelöscht'), { description: t('Die Datei liegt im Papierkorb.') })
     },
     onError: failed(t('Beleg konnte nicht gelöscht werden'))
+  })
+  const saveKind = trpcReact.receipt.setExpenseKind.useMutation({
+    onSuccess: () => void utils.receipt.invalidate(),
+    onError: failed(t('Beleg konnte nicht gespeichert werden'))
   })
   const open = trpcReact.receipt.open.useMutation({
     onError: failed(t('Datei konnte nicht geöffnet werden'))
@@ -180,6 +190,21 @@ export default function ReceiptPage() {
       accessorKey: 'category',
       header: t('Belegart'),
       cell: ({ row }) => RECEIPT_CATEGORY_LABELS[row.original.category]
+    },
+    {
+      id: 'expenseKind',
+      header: t('Wofür'),
+      enableSorting: false,
+      cell: ({ row }) => (
+        // The row's own click opens the receipt
+        <div onClick={(e) => e.stopPropagation()}>
+          <ExpenseKindSelect
+            className="h-8 w-44"
+            value={row.original.expenseKind}
+            onChange={(expenseKind) => saveKind.mutate({ id: row.original.id, expenseKind })}
+          />
+        </div>
+      )
     },
     {
       id: 'amountCents',
@@ -298,6 +323,20 @@ export default function ReceiptPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={kind} onValueChange={(value) => setKind(value as typeof kind)}>
+          <SelectTrigger className="w-48" aria-label={t('Wofür')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>{t('Wofür: alle')}</SelectItem>
+            <SelectItem value={NO_KIND}>{t('Nicht angegeben')}</SelectItem>
+            {ExpenseKind.options.map((k) => (
+              <SelectItem key={k} value={k}>
+                {EXPENSE_KIND_LABELS[k]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <MonthFilter value={month} onChange={setMonth} />
         <div className="flex items-center gap-2">
           <Switch id="receipts-not-sent" checked={notSent} onCheckedChange={setNotSent} />
@@ -314,7 +353,7 @@ export default function ReceiptPage() {
         onLoadMore={() => void receipts.fetchNextPage()}
         sorting={sorting}
         onSortingChange={setSorting}
-        filtered={Boolean(search) || category !== ALL || notSent || Boolean(month)}
+        filtered={Boolean(search) || category !== ALL || kind !== ALL || notSent || Boolean(month)}
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder={t('Belege filtern…')}

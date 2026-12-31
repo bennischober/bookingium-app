@@ -24,6 +24,8 @@ export function CalendarFilterBar({
 
   const sourceOptions: MultiSelectOption[] = [
     { value: 'events', label: t('Events') },
+    { value: 'deadlines', label: t('Fristen') },
+    { value: 'planning', label: t('Releases & Marketing') },
     { value: 'agency', label: t('Agenturbuchungen') },
     { value: 'appointments', label: t('Termine') },
     { value: 'followUps', label: t('Wiedervorlagen') },

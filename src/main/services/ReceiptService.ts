@@ -17,6 +17,7 @@ import { storeReceiptFile } from '../utils/receiptStorage'
 import { findDocumentFile, getDocumentFullPath } from '../utils/fileStorage'
 import {
   RECEIPT_CATEGORY_LABELS,
+  type ExpenseKind,
   type ReceiptDraft,
   type ReceiptFields,
   type ReceiptListInput,
@@ -87,6 +88,7 @@ export class ReceiptService {
       dealMemoId: null,
       tour: '',
       kskCents: null,
+      expenseKind: this.suggestKind(supplierMatch?.id ?? null, supplierName),
       fileName: named
         ? suggestReceiptName({
             receiptDate,
@@ -195,9 +197,19 @@ export class ReceiptService {
       notes: fields.notes,
       in_datev: fields.inDatev ?? false,
       ksk_cents: fields.kskCents ?? null,
+      expense_kind: fields.expenseKind ?? '',
       deal_memo_id: fields.dealMemoId,
       tour: fields.tour
     }
+  }
+
+  /** What the supplier's last receipt was for, '' when unknown */
+  suggestKind(supplierCompanyId: number | null, supplierName: string): ExpenseKind | '' {
+    return this.repository.lastKindOf(supplierCompanyId, supplierName) as ExpenseKind | ''
+  }
+
+  setExpenseKind(id: number, kind: ExpenseKind | ''): void {
+    this.repository.update(id, { expense_kind: kind })
   }
 
   getById(id: number) {

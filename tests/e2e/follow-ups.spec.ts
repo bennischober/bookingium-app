@@ -70,7 +70,7 @@ test('a follow-up on a band shows on its page and the Dashboard, done and back',
   await expect(badge).toContainText('1')
 
   // Edit: move it a week out, no longer due
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   const edit = page.getByRole('dialog', { name: 'Wiedervorlage bearbeiten' })
   await edit.getByRole('button', { name: 'In 1 Woche' }).click()
   await edit.getByRole('button', { name: 'Speichern' }).click()
@@ -78,7 +78,7 @@ test('a follow-up on a band shows on its page and the Dashboard, done and back',
   await expect(badge).toHaveCount(0)
 
   // Delete, after confirming
-  await page.getByRole('button', { name: 'Bearbeiten' }).click()
+  await page.getByRole('button', { name: 'Bearbeiten', exact: true }).click()
   await page
     .getByRole('dialog', { name: 'Wiedervorlage bearbeiten' })
     .getByRole('button', { name: 'Löschen' })

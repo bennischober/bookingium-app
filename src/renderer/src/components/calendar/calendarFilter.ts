@@ -2,7 +2,14 @@
 // Pure, so it is unit-tested; the page keeps the chosen filter in localStorage.
 
 /** The calendars the page can show; a subscribed one is `sub:<id>` */
-export type CalendarSource = 'events' | 'agency' | 'appointments' | 'followUps' | `sub:${number}`
+export type CalendarSource =
+  | 'events'
+  | 'deadlines'
+  | 'planning'
+  | 'agency'
+  | 'appointments'
+  | 'followUps'
+  | `sub:${number}`
 
 export type CalendarFilter = {
   /** The calendars to show; empty = all */
@@ -27,13 +34,13 @@ const narrowed = (filter: CalendarFilter): boolean =>
 
 /**
  * Whether a calendar is shown. Chosen calendars always are. With an artist or a tour chosen
- * and no calendar picked, only events and (for an artist) agency bookings remain: appointments,
- * follow-ups and subscribed calendars belong to no artist or tour.
+ * and no calendar picked, only events, their deadlines, releases and marketing, and (for an
+ * artist) agency bookings remain: appointments, follow-ups and subscribed calendars belong to no artist or tour.
  */
 export function showsSource(filter: CalendarFilter, source: CalendarSource): boolean {
   if (filter.sources.length > 0) return filter.sources.includes(source)
   if (!narrowed(filter)) return true
-  if (source === 'events') return true
+  if (source === 'events' || source === 'deadlines' || source === 'planning') return true
   if (source === 'agency') return filter.tours.length === 0
   return false
 }
@@ -48,6 +55,18 @@ export function filterEvents<E extends { bandId: number; tour: string }>(
     (event) =>
       (filter.bands.length === 0 || filter.bands.includes(String(event.bandId))) &&
       (filter.tours.length === 0 || filter.tours.includes(event.tour))
+  )
+}
+
+/** Deadlines, releases and measures of the chosen artists and tours */
+export function filterPlan<
+  P extends { source: 'deadlines' | 'planning'; bandId: number | null; tour: string }
+>(entries: P[], filter: CalendarFilter): P[] {
+  return entries.filter(
+    (entry) =>
+      showsSource(filter, entry.source) &&
+      (filter.bands.length === 0 || filter.bands.includes(String(entry.bandId))) &&
+      (filter.tours.length === 0 || filter.tours.includes(entry.tour))
   )
 }
 

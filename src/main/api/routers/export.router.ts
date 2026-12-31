@@ -4,8 +4,10 @@ import { z } from 'zod'
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { basename, join } from 'path'
 import { mkdir, readFile, writeFile } from 'fs/promises'
-import { ExportService } from '../../services/ExportService'
+import { ExportService, type ListTable } from '../../services/ExportService'
 import { ReportService } from '../../services/ReportService'
+import { FinanceService } from '../../services/FinanceService'
+import { FinanceInput } from '../schemas/finance.schema'
 import { requireAdmin } from '../access'
 import { YearReportInput } from '../schemas/report.schema'
 import { ContactListService, contactListCsv } from '../../services/ContactListService'
@@ -17,6 +19,7 @@ import { EXPORT_LIST_LABELS, ExportListInput, type ExportResultDto } from '../sc
 const t = initTRPC.create()
 const service = container.resolve(ExportService)
 const reportService = container.resolve(ReportService)
+const financeService = container.resolve(FinanceService)
 const contactListService = container.resolve(ContactListService)
 
 // Only files written by this router may be opened via openExport
@@ -84,6 +87,22 @@ async function newFolder(parent: string, name: string): Promise<string> {
 // CSV in the regional format of the system, as Excel there expects it
 const locale = (): string => app.getSystemLocale() || 'de-DE'
 
+/** Asks where to, and writes the table there */
+async function saveTable(table: ListTable): Promise<ExportResultDto> {
+  const filePath = await askSavePath(`${table.name}.csv`, 'Als CSV-Datei exportieren', {
+    name: 'CSV-Datei',
+    extensions: ['csv']
+  })
+  if (!filePath) return { canceled: true, filePath: null, rows: 0 }
+  try {
+    await writeFile(filePath, service.csv(table, locale()), 'utf-8')
+  } catch (error) {
+    throw exportFailed(error)
+  }
+  exportedFiles.add(filePath)
+  return { canceled: false, filePath, rows: table.rows.length }
+}
+
 export const exportRouter = t.router({
   /** The list as its grid shows it (search/filter, all pages) */
   exportList: t.procedure
@@ -107,24 +126,16 @@ export const exportRouter = t.router({
     }),
 
   /** The year's fees to artists for the Künstlersozialkasse */
-  exportKsk: t.procedure
-    .input(YearReportInput)
-    .mutation(async ({ input }): Promise<ExportResultDto> => {
-      requireAdmin()
-      const table = reportService.kskTable(input.year)
-      const filePath = await askSavePath(`${table.name}.csv`, 'Als CSV-Datei exportieren', {
-        name: 'CSV-Datei',
-        extensions: ['csv']
-      })
-      if (!filePath) return { canceled: true, filePath: null, rows: 0 }
-      try {
-        await writeFile(filePath, service.csv(table, locale()), 'utf-8')
-      } catch (error) {
-        throw exportFailed(error)
-      }
-      exportedFiles.add(filePath)
-      return { canceled: false, filePath, rows: table.rows.length }
-    }),
+  exportKsk: t.procedure.input(YearReportInput).mutation(({ input }): Promise<ExportResultDto> => {
+    requireAdmin()
+    return saveTable(reportService.kskTable(input.year))
+  }),
+
+  /** Income and expenses as the Auswertung shows them, filters included */
+  exportFinance: t.procedure.input(FinanceInput).mutation(({ input }): Promise<ExportResultDto> => {
+    requireAdmin()
+    return saveTable(financeService.table(input))
+  }),
 
   /** Every list, one CSV file each, in a new folder */
   exportAll: t.procedure.mutation(async (): Promise<ExportResultDto> => {

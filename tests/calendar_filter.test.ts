@@ -10,6 +10,7 @@ import {
   EMPTY_CALENDAR_FILTER,
   filterAgencyBookings,
   filterEvents,
+  filterPlan,
   filterSubscribed,
   isFiltered,
   parseCalendarFilter,
@@ -75,6 +76,18 @@ describe('calendar filter', () => {
     const tour = filter({ tours: ['Herbsttour 2026'] })
     expect(ids(filterEvents(EVENTS, tour))).toEqual([1, 3])
     expect(filterAgencyBookings(AGENCY, tour)).toEqual([])
+  })
+
+  it('keeps the deadlines and releases of the chosen artist or tour', () => {
+    const entries = [
+      { source: 'deadlines' as const, bandId: 10, tour: 'Herbsttour 2026' },
+      { source: 'planning' as const, bandId: 10, tour: '' },
+      { source: 'planning' as const, bandId: null, tour: '' }
+    ]
+    expect(filterPlan(entries, filter())).toHaveLength(3)
+    expect(filterPlan(entries, filter({ bands: ['10'] }))).toHaveLength(2)
+    expect(filterPlan(entries, filter({ tours: ['Herbsttour 2026'] }))).toHaveLength(1)
+    expect(filterPlan(entries, filter({ sources: ['planning'] }))).toHaveLength(2)
   })
 
   it('combines artist, tour and chosen calendars', () => {

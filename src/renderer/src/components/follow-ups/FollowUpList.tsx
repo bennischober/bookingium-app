@@ -74,6 +74,12 @@ export function RecordLink({ record }: { record: NonNullable<FollowUpDto['record
           {record.name}
         </Link>
       )
+    case 'release':
+      return (
+        <Link to="/releases/$releaseId" params={{ releaseId: id }} className={className}>
+          {record.name}
+        </Link>
+      )
     case 'invoice':
       // The invoice page; it hands a draft on to the sheet of the list
       return (

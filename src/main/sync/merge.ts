@@ -271,7 +271,8 @@ export function keyOf(table: string, row: Row): string | null {
         row.venue_id,
         row.company_id,
         row.person_id,
-        row.invoice_id
+        row.invoice_id,
+        row.release_id
       )
     case 'appointment':
       return row.ical_uid

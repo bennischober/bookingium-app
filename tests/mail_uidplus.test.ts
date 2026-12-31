@@ -281,3 +281,55 @@ describe('move on a server without MOVE or UIDPLUS (A2b)', () => {
     expect(calls.map((c) => c.method)).not.toContain('messageDelete')
   })
 })
+
+describe('expunge of a mail that is gone from Trash already', () => {
+  /** An expunge op for one mail in Trash, and a server whose Trash no longer has it */
+  async function expungeGone(uidValidity: bigint) {
+    const { store, dir } = openStore()
+    const { messageKey } = seed(store, dir)
+    store.upsertFolder({
+      imapPath: 'Trash',
+      delimiter: '/',
+      uidValidity: '1',
+      specialUse: '\\Trash'
+    })
+    const trash = store.getFolderByPath('Trash')!
+    store.db
+      .prepare('UPDATE messages SET folder_id = ? WHERE message_key = ?')
+      .run(trash.id, messageKey)
+    const id = store.journalEnqueue({
+      accountId: ACCOUNT,
+      kind: 'expunge',
+      folderPath: 'Trash',
+      folderUidValidity: '1',
+      uid: 1,
+      messageKey
+    })
+    const { client, calls } = stubClient(['IMAP4rev1', 'UIDPLUS'])
+    client.mailboxOpen = async () => ({ uidValidity, exists: 0 })
+    client.fetch = () =>
+      (async function* () {
+        yield* []
+      })() as never
+    const writes = new WriteEngine(store, ACCOUNT, {
+      writeAccount: sandboxWriteAccount(),
+      credentials: sandboxCredentials
+    })
+    ;(writes as unknown as { writeClient: () => Promise<unknown> }).writeClient = async () => client
+    const result = await writes.execute(store.journalGet(id)!)
+    return { result, calls, row: store.getByKey(messageKey) }
+  }
+
+  it('is done, not rejected, and drops the local row', async () => {
+    const { result, calls, row } = await expungeGone(1n)
+    expect(result.outcome).toBe('noop')
+    expect(row).toBeUndefined()
+    expect(calls.filter((c) => c.method === 'messageDelete')).toHaveLength(0)
+  })
+
+  it('stays a conflict when the folder was renumbered: the UID proves nothing then', async () => {
+    const { result, row } = await expungeGone(2n)
+    expect(result.outcome).toBe('conflict')
+    expect(row).toBeDefined()
+  })
+})

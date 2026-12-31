@@ -20,6 +20,7 @@ import { FactSheet, TabSection } from '@/components/detail/CompactParts'
 import { RowActionButton, RowActions } from '@/components/row-action-button'
 import { isReleaseTab } from '@/components/release/constants'
 import { CreditsDialog, ProductDialog, TrackDialog } from '@/components/release/ReleaseDialogs'
+import { ReleaseTimeline } from '@/components/timeline/ReleaseTimeline'
 import { releaseTitle, totalDuration, trackTitle } from '@/components/release/releaseText'
 import {
   RELEASE_FORMAT_LABELS,
@@ -61,6 +62,7 @@ function OverviewTab({
   const labelCopy = useLabelCopyImport({ releaseId: release.id })
   return (
     <div className="space-y-6">
+      <ReleaseTimeline release={release} />
       <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3 text-sm">
         <span className="text-muted-foreground">
           {t(

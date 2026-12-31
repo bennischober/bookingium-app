@@ -914,6 +914,8 @@ export const receipt = sqliteTable(
     in_datev: integer('in_datev', { mode: 'boolean' }).default(false).notNull(),
     // Of it, the fee to a self-employed artist: net euro cents for the KSK report, null = none
     ksk_cents: integer('ksk_cents'),
+    // What the money was spent on (ExpenseKind, "Wofür"), '' = not said yet
+    expense_kind: text('expense_kind').default('').notNull(),
     // What the costs belong to (Ergebnis): one show, or a whole tour by its name; neither = none
     deal_memo_id: integer('deal_memo_id').references(() => deal_memo.id, { onDelete: 'set null' }),
     tour: text('tour').default('').notNull(),
@@ -1410,6 +1412,9 @@ export const follow_up = sqliteTable(
     company_id: integer('company_id').references(() => company.id, { onDelete: 'cascade' }),
     person_id: integer('person_id').references(() => person.id, { onDelete: 'cascade' }),
     invoice_id: integer('invoice_id').references(() => invoice.id, { onDelete: 'cascade' }),
+    // Not in the one-record check below: changing that would rebuild the table for every user, and
+    // the repository only ever sets one of them
+    release_id: integer('release_id').references(() => release.id, { onDelete: 'cascade' }),
     mail_account_id: text('mail_account_id'),
     mail_message_id: text('mail_message_id'),
     replied_at: text('replied_at'),
@@ -1429,6 +1434,7 @@ export const follow_up = sqliteTable(
     index('follow_up_company_idx').on(table.company_id),
     index('follow_up_person_idx').on(table.person_id),
     index('follow_up_invoice_idx').on(table.invoice_id),
+    index('follow_up_release_idx').on(table.release_id),
     atMostOne('follow_up_one_record', [
       'event_id',
       'band_id',
